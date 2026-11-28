@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const refresh = false;
   const region = parseRegion(request.nextUrl.searchParams.get("region"));
   const [sample, latest] = await Promise.all([getGameSample(), getLatestPrices({ refresh, region })]);
-  const history = await getPriceHistoryReport(latest, { refreshItad: refresh });
+  const history = await getPriceHistoryReport(latest, { refreshItad: refresh, summaryOnly: true });
   const strictIds = new Set(sample.strictSample.map((game) => game.id));
   const broadIds = new Set(sample.broadSample.map((game) => game.id));
 

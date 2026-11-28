@@ -25,15 +25,17 @@ const emptyLatest: LatestPrices = {
 const DEFAULT_REFRESH_CONCURRENCY = 8;
 const DEFAULT_STALE_HOURS = 96;
 
-export async function getLatestPrices(options: { refresh?: boolean; region?: RegionId; useCachedExchangeRate?: boolean } = {}): Promise<LatestPrices> {
+export async function getLatestPrices(options: { refresh?: boolean; region?: RegionId; useCachedExchangeRate?: boolean; gameIds?: Set<string> } = {}): Promise<LatestPrices> {
   const region = getRegion(options.region);
   const cachePath = latestPricesPath(region.id);
   const cached = await readJson<LatestPrices>(cachePath, emptyLatest);
 
   if (!options.refresh && cached.timestamp) {
-    if (options.useCachedExchangeRate) return withCachedRegionMetadata(cached, region);
-    return withRegionMetadata(cached, region, await getExchangeRate(region.id));
+    const selected = options.gameIds ? { ...cached, prices: cached.prices.filter(row => options.gameIds!.has(row.gameId)), errors: cached.errors.filter(error => options.gameIds!.has(error.gameId)) } : cached;
+    if (options.useCachedExchangeRate) return withCachedRegionMetadata(selected, region);
+    return withRegionMetadata(selected, region, await getExchangeRate(region.id));
   }
+  if (process.env.VERCEL && !options.refresh) throw new Error("Current price snapshot unavailable; refresh must run in the scheduled worker");
 
   try {
     const refreshed = await refreshPrices(region.id);

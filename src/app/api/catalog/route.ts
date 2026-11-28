@@ -3,6 +3,8 @@ import { getCatalogPage, type CatalogMode } from "@/lib/catalog";
 import { DEFAULT_REGION, REGIONS, type RegionId } from "@/lib/regions";
 import { STORES, type StoreId } from "@/lib/types";
 
+export const maxDuration = 30;
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
 

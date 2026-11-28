@@ -84,7 +84,7 @@ export async function getCatalogPage(params: CatalogParams = {}): Promise<Catalo
     const row = expandedLatest.prices.find(row => row.gameId === game?.id);
     return row ? [{ ...row, gameTitle: item.title }] : [];
   }) : [];
-  const autumnHistory = autumn ? await getPriceHistoryReport(expandedLatest, { refreshItad: false }) : null;
+  const autumnHistory = autumn ? await getPriceHistoryReport(expandedLatest, { refreshItad: false, summaryOnly: true }) : null;
   const limit = clampLimit(params.limit);
   const offset = Math.max(0, params.offset ?? 0);
   const filtered = filterAndSortRows(expandedLatest.prices, sample, analysis[mode], { ...params, stores: activeStores, mode });
@@ -98,7 +98,7 @@ export async function getCatalogPage(params: CatalogParams = {}): Promise<Catalo
   const pageGameIds = new Set(rows.map((row) => row.gameId));
   if (featuredWeekend) pageGameIds.add(featuredWeekend.gameId);
   for (const row of autumnSelection) pageGameIds.add(row.gameId);
-  const history = autumnHistory ?? await getPriceHistoryReport(expandedLatest, { refreshItad: params.refresh, gameIds: pageGameIds });
+  const history = autumnHistory ?? await getPriceHistoryReport(expandedLatest, { refreshItad: params.refresh, gameIds: pageGameIds, summaryOnly: true });
 
   return {
     ...(autumn ? { autumnSelection: compactRows(autumnSelection) } : {}),

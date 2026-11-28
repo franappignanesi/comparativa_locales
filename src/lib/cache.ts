@@ -3,6 +3,7 @@ import path from "path";
 import { gunzip } from "zlib";
 import { promisify } from "util";
 import { hasOperationalStore, readJsonState, stateKeyFromPath, writeJsonState } from "./operational-store";
+import { invalidateRuntimeFile, readRuntimeFile } from "./runtime-file-cache";
 
 const root = process.cwd();
 const gunzipAsync = promisify(gunzip);
@@ -13,6 +14,12 @@ export function dataPath(...parts: string[]): string {
 
 export async function readJson<T>(filePath: string, fallback: T): Promise<T> {
   if (isStaticPublicCache(filePath)) {
+    if (process.env.VERCEL && !/price-history|itad-full-history/.test(filePath)) {
+      for (const file of [filePath, `${filePath}.gz`]) {
+        try { return await readRuntimeFile<T>(file); }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+      }
+    }
     const local = await readLocalJson<T>(filePath, null);
     if (local) return local;
   }
@@ -30,6 +37,8 @@ export async function readJson<T>(filePath: string, fallback: T): Promise<T> {
 }
 
 export async function writeJson(filePath: string, data: unknown): Promise<void> {
+  invalidateRuntimeFile(filePath);
+  invalidateRuntimeFile(`${filePath}.gz`);
   if (isStaticPublicCache(filePath)) {
     await writeLocalJson(filePath, data);
     if (!shouldMirrorPublicCacheToOperational()) return;

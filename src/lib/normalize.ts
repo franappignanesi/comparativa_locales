@@ -92,14 +92,22 @@ function getUsdRateForCurrency(currency: string, rate: ExchangeRate): number | n
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export async function getUsdToArsRate(): Promise<ExchangeRate> {
+let arsRate: { promise: Promise<ExchangeRate>; expires: number } | undefined;
+export function getUsdToArsRate(): Promise<ExchangeRate> {
+  if (!arsRate || arsRate.expires <= Date.now()) arsRate = { promise: fetchUsdToArsRate(), expires: Date.now() + 60000 };
+  return arsRate.promise;
+}
+
+async function fetchUsdToArsRate(): Promise<ExchangeRate> {
   try {
     const [tarjetaResponse, oficialResponse] = await Promise.all([
       fetch("https://dolarapi.com/v1/dolares/tarjeta", {
+        signal: AbortSignal.timeout(5000),
         headers: { accept: "application/json" },
         next: { revalidate: 60 * 30 }
       }),
       fetch("https://dolarapi.com/v1/dolares/oficial", {
+        signal: AbortSignal.timeout(5000),
         headers: { accept: "application/json" },
         next: { revalidate: 60 * 30 }
       })
@@ -228,6 +236,7 @@ async function getLiveUsdRates(): Promise<LiveUsdRates> {
 async function fetchLiveUsdRates(): Promise<LiveUsdRates> {
   try {
     const response = await fetch("https://open.er-api.com/v6/latest/USD", {
+      signal: AbortSignal.timeout(5000),
       headers: { accept: "application/json" },
       next: { revalidate: 60 * 60 * 12 }
     });

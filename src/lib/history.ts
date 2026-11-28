@@ -4,6 +4,7 @@ import { DEFAULT_REGION, REGIONS, type RegionId } from "./regions";
 import type { HistoricalLow, LatestPrices, PriceHistoryEntry, PriceHistoryReport, StoreId } from "./types";
 import { STORES } from "./types";
 import { mergeFullHistoryArchive } from "./history-backfill";
+import { readIndexedHistory } from "./history-runtime";
 
 type PriceHistoryFile = {
   timestamp: string | null;
@@ -75,19 +76,23 @@ export function isReliableHistoryPrice(price: LatestPrices["prices"][number]["pr
 
 export async function getPriceHistoryReport(
   latest: LatestPrices,
-  options: { refreshItad?: boolean; gameIds?: Set<string>; includeFullItad?: boolean } = {}
+  options: { refreshItad?: boolean; gameIds?: Set<string>; includeFullItad?: boolean; summaryOnly?: boolean } = {}
 ): Promise<PriceHistoryReport> {
-  const ownHistory = await readJson<PriceHistoryFile>(priceHistoryPath(parseRegion(latest.region)), emptyHistory);
+  const summaryOnly = options.summaryOnly || Boolean(process.env.VERCEL && !options.gameIds);
+  const indexed = options.refreshItad && !process.env.VERCEL ? null : await readIndexedHistory(parseRegion(latest.region), options.gameIds, summaryOnly);
+  if (!indexed && process.env.VERCEL) throw new Error("History index unavailable; refusing to load an unbounded archive during a web request");
+  const ownHistory = indexed ? { ...indexed.manifest.parts.own, entries: indexed.entries.own } : await readJson<PriceHistoryFile>(priceHistoryPath(parseRegion(latest.region)), emptyHistory);
+  const selectedLatest = options.gameIds ? { ...latest, prices: latest.prices.filter(row => options.gameIds!.has(row.gameId)) } : latest;
   const ownEntries = filterEntriesByGameIds(
-    mergeHistoryEntries(filterCompatibleOwnEntries(ownHistory.entries, latest), latestToHistoryEntries(latest)),
+    mergeHistoryEntries(filterCompatibleOwnEntries(filterEntriesByGameIds(ownHistory.entries, options.gameIds), latest), latestToHistoryEntries(selectedLatest)),
     options.gameIds
   );
-  const itad = await getItadHistory(latest, options.refreshItad ?? false);
+  const itad = indexed ? { ...emptyItad, ...indexed.manifest.parts.itad, entries: indexed.entries.itad } : await getItadHistory(latest, options.refreshItad ?? false);
   const itadEntries = filterEntriesByGameIds(itad.entries, options.gameIds).map(entry => ({ ...entry, kind: "historical_low" as const }));
-  const cachedFull = options.includeFullItad ? await readJson<ItadHistoryFile>(itadFullHistoryPath(parseRegion(latest.region)), emptyItad) : emptyItad;
+  const cachedFull = !options.includeFullItad ? emptyItad : indexed ? { ...emptyItad, ...indexed.manifest.parts.full, entries: indexed.entries.full } : await readJson<ItadHistoryFile>(itadFullHistoryPath(parseRegion(latest.region)), emptyItad);
   const cachedFullEntries = filterEntriesByGameIds(cachedFull.entries, options.gameIds);
   const baseEntries = [...ownEntries, ...itadEntries, ...cachedFullEntries];
-  const fullHistoryGameIds = options.includeFullItad && options.gameIds
+  const fullHistoryGameIds = !indexed && !process.env.VERCEL && options.includeFullItad && options.gameIds
     ? fullHistoryGameIdsToRefresh(cachedFull, options.gameIds)
     : new Set<string>();
   const fullItad = fullHistoryGameIds.size ? await getFullItadHistory(latest, fullHistoryGameIds) : emptyItad;
@@ -99,17 +104,17 @@ export async function getPriceHistoryReport(
 
   return {
     timestamp: new Date().toISOString(),
-    ownHistoryStartedAt: firstTimestamp(ownEntries),
-    ownSnapshots: new Set(ownEntries.map((entry) => entry.timestamp)).size,
+    ownHistoryStartedAt: summaryOnly && indexed ? indexed.manifest.ownStats.startedAt : firstTimestamp(ownEntries),
+    ownSnapshots: summaryOnly && indexed ? indexed.manifest.ownStats.snapshots : new Set(ownEntries.map((entry) => entry.timestamp)).size,
     itad: {
-      enabled: itad.enabled || fullItad.enabled,
-      timestamp: fullItad.timestamp ?? itad.timestamp,
+      enabled: itad.enabled || cachedFull.enabled || fullItad.enabled,
+      timestamp: fullItad.timestamp ?? cachedFull.timestamp ?? itad.timestamp,
       source: fullItad.enabled ? `${itad.source}; ${fullItad.source}` : itad.source,
-      matchedGames: Math.max(itad.matchedGames, fullItad.matchedGames),
+      matchedGames: Math.max(itad.matchedGames, cachedFull.matchedGames, fullItad.matchedGames),
       errors: [...itad.errors, ...fullItad.errors]
     },
     lowsByGame,
-    entriesByGame: buildEntriesByGame(entries)
+    entriesByGame: summaryOnly ? {} : buildEntriesByGame(entries)
   };
 }
 
@@ -212,9 +217,7 @@ function normalizeHistoricalEntries(entries: PriceHistoryEntry[], latest: Latest
 
 function mergeHistoryEntries(...groups: PriceHistoryEntry[][]): PriceHistoryEntry[] {
   const byKey = new Map<string, PriceHistoryEntry>();
-  for (const entry of groups.flat()) {
-    byKey.set(entryKey(entry), entry);
-  }
+  for (const group of groups) for (const entry of group) byKey.set(entryKey(entry), entry);
   return [...byKey.values()];
 }
 
@@ -300,13 +303,15 @@ function buildLowsByGame(entries: PriceHistoryEntry[], latest: LatestPrices): Re
 }
 
 function firstTimestamp(entries: PriceHistoryEntry[]): string | null {
-  return entries.map((entry) => entry.timestamp).sort()[0] ?? null;
+  let first: string | null = null;
+  for (const entry of entries) if (first == null || entry.timestamp < first) first = entry.timestamp;
+  return first;
 }
 
 function buildEntriesByGame(entries: PriceHistoryEntry[]): Record<string, PriceHistoryEntry[]> {
   const grouped: Record<string, PriceHistoryEntry[]> = {};
   for (const entry of entries) {
-    grouped[entry.gameId] = [...(grouped[entry.gameId] ?? []), entry];
+    (grouped[entry.gameId] ??= []).push(entry);
   }
   return Object.fromEntries(
     Object.entries(grouped).map(([gameId, gameEntries]) => [

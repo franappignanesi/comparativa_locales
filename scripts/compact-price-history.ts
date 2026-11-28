@@ -6,6 +6,7 @@ import { loadEnvConfig } from "@next/env";
 import { dataPath, readJson, writeJson } from "../src/lib/cache";
 import type { PriceHistoryEntry } from "../src/lib/types";
 import { compressDeploymentCaches } from "../src/lib/deployment-cache";
+import { buildHistoryRuntime } from "./build-history-runtime";
 
 loadEnvConfig(process.cwd());
 
@@ -48,8 +49,9 @@ async function main(): Promise<void> {
   }
 
   const publicCaches = process.argv.includes("--deploy-only") ? await compressDeploymentCaches(generatedDir) : [];
+  const historyIndex = process.argv.includes("--deploy-only") ? await buildHistoryRuntime(generatedDir) : [];
   console.log(JSON.stringify({ ok: true, files: results.length, results, publicCaches,
-    publicCacheBytesSaved: publicCaches.reduce((total, file) => total + file.before - file.after, 0) }, null, 2));
+    publicCacheBytesSaved: publicCaches.reduce((total, file) => total + file.before - file.after, 0), historyIndex }, null, 2));
 }
 
 function compactEntry(entry: PriceHistoryEntry): PriceHistoryEntry {
