@@ -11,19 +11,30 @@ export function PublicationStudioPoster({ draft, plate, games, index }: { draft:
   const game = games[draft.gameIds[plate.gameSlot]];
   const region = REGIONS.find(region => region.id === draft.region)!;
   const news = draft.mode === "news";
-  const showHeaderDetails = draft.mode === "news" || draft.mode === "story";
+  const minimal = draft.minimalBranding;
+  const showHeaderDetails = !minimal && (draft.mode === "news" || draft.mode === "story");
+  const copyPlate = { ...plate,
+    showEyebrow: plate.showEyebrow && !(minimal && plate.eyebrow === "LA SELECCIÓN DE SHUX"),
+    body: minimal && plate.kind === "cta" && ["Compará precios, consultá históricos y creá tu wishlist en BARATEAM 🤙", "Seguinos en @shuxteam"].includes(plate.body)
+      ? "Seguinos para descubrir más juegos y novedades." : plate.body };
   const giveaway = plate.kind === "giveaway-announcement" || plate.kind === "giveaway-winners";
   const image = plate.image || games[plate.coverGameId]?.coverUrl || game?.coverUrl;
   const title = plate.title.trim() || (plate.kind === "game-offer" || plate.kind === "game-feature" ? game?.title ?? "" : "");
+  if (draft.mode === "facebook") return <article className={`studioPoster studio-${draft.format} studioFacebook`} data-layout={plate.facebookLayout} data-rounded={plate.facebookRounded}>
+    <div className="studioFacebookImage">{image && plate.kind !== "text" ? <img src={image} alt="" style={{ objectPosition: `${plate.imageX}% ${plate.imageY}%` }} /> : null}</div>
+    <div className="studioFacebookShade" style={{ background: `linear-gradient(180deg, transparent 20%, rgba(0,0,0,${plate.facebookShade / 100 * .7}) 56%, rgba(0,0,0,${Math.min(.95, plate.facebookShade / 100 + .2)}) 100%)` }} />
+    <img className="studioFacebookBrand" src="/android-chrome-192x192.png" alt="SHUX" />
+    <StudioEditorialCopy plate={copyPlate} title={title} centered={false} sizeScale={1.35} />
+  </article>;
   const editableText = studioHasTextSize(plate.kind);
-  const editorialCopy = <StudioEditorialCopy plate={plate} title={title} centered={plate.kind === "text" || plate.kind === "cta"} link={plate.kind === "cta" ? news ? "@shuxteam" : "shuxteam.com" : undefined} />;
-  const heading = <>{plate.showEyebrow && plate.eyebrow.trim() ? <span className="studioEyebrow" data-publication-text>{plate.eyebrow}</span> : null}{title ? <FittedText as="h2" text={title} max={plate.kind === "cta" ? 96 : 88} min={34} /> : null}</>;
+  const editorialCopy = <StudioEditorialCopy plate={copyPlate} title={title} centered={plate.kind === "text" || plate.kind === "cta"} link={!minimal && plate.kind === "cta" ? news ? "@shuxteam" : "shuxteam.com" : undefined} />;
+  const heading = <>{copyPlate.showEyebrow && copyPlate.eyebrow.trim() ? <span className="studioEyebrow" data-publication-text>{copyPlate.eyebrow}</span> : null}{title ? <FittedText as="h2" text={title} max={plate.kind === "cta" ? 96 : 88} min={34} /> : null}</>;
   const paragraph = plate.body.trim() ? <FittedText as="p" text={plate.body} max={giveaway ? 44 : plate.kind === "text" ? 58 : plate.kind === "cta" ? 46 : 36} min={26} /> : null;
-  const artwork = <div className="studioArtwork">{image ? <img src={image} alt="" style={{ objectPosition: `${plate.imageX}% ${plate.imageY}%` }} /> : <span>{news ? "SHUX" : game?.title ?? "BARATEAM"}</span>}{news ? <b className="studioWatermark">SHUX</b> : null}</div>;
+  const artwork = <div className="studioArtwork">{image ? <img src={image} alt="" style={{ objectPosition: `${plate.imageX}% ${plate.imageY}%` }} /> : minimal ? null : <span>{news ? "SHUX" : game?.title ?? "BARATEAM"}</span>}{news && !minimal ? <b className="studioWatermark">SHUX</b> : null}</div>;
   const chartValues = plate.rows.map(row => chartNumber(row.value) ?? 0);
   const chartMax = Math.max(1, ...chartValues);
-  return <article className={`studioPoster studio-${draft.format} studio-${plate.kind}${news ? " studioNews" : ""}`}>
-    <header className="studioHeader"><div><img src="/android-chrome-192x192.png" alt="" /><b>{news ? "SHUX" : "BARATEAM"}</b></div>{showHeaderDetails ? <span>{!news ? <><img src={region.flagSrc} alt="" />{region.label}</> : null}<small>{String(index + 1).padStart(2, "0")} / {String(draft.plates.length).padStart(2, "0")}</small></span> : null}</header>
+  return <article className={`studioPoster studio-${draft.format} studio-${plate.kind}${news ? " studioNews" : ""}`} data-rounded={draft.roundedEdges} data-minimal={minimal}>
+    <header className="studioHeader"><div><img src="/android-chrome-192x192.png" alt="SHUX" />{!minimal ? <b>{news ? "SHUX" : "BARATEAM"}</b> : null}</div>{showHeaderDetails ? <span>{!news ? <><img src={region.flagSrc} alt="" />{region.label}</> : null}<small>{String(index + 1).padStart(2, "0")} / {String(draft.plates.length).padStart(2, "0")}</small></span> : null}</header>
     {giveaway ? <>
         <div className="studioCopy studioGiveawayHeading">{heading}</div>
         <div className="studioGiveawayContent">
@@ -70,13 +81,14 @@ export function PublicationStudioPoster({ draft, plate, games, index }: { draft:
         {plate.kind === "game-offer" ? <PublicationPrices prices={studioPrices(game, plate.stores)} options={plate} /> : null}
       </>}
     {draft.format === "story" && plate.reserveLink ? <div className="studioLinkSlot" aria-hidden="true" /> : null}
-    <footer className="studioFooter"><div><b>{news ? "@shuxteam" : "shuxteam.com"}</b><span>{news ? "SHUX" : "Una herramienta de Shux"}</span></div><p>{["game-offer", "versus-prices"].includes(plate.kind) ? <>{publicationDate(game?.timestamp ?? games[draft.gameIds[0]]?.timestamp ?? null)}<br />Sin impuestos agregados por BARATEAM.<br />Confirmá el precio final en la tienda.</> : ""}</p></footer>
+    {!minimal ? <footer className="studioFooter"><div><b>{news ? "@shuxteam" : "shuxteam.com"}</b><span>{news ? "SHUX" : "Una herramienta de Shux"}</span></div><p>{["game-offer", "versus-prices"].includes(plate.kind) ? <>{publicationDate(game?.timestamp ?? games[draft.gameIds[0]]?.timestamp ?? null)}<br />Sin impuestos agregados por BARATEAM.<br />Confirmá el precio final en la tienda.</> : ""}</p></footer> : null}
   </article>;
 }
 
-function StudioEditorialCopy({ plate, title, centered, link }: { plate: StudioPlate; title: string; centered: boolean; link?: string }) {
+function StudioEditorialCopy({ plate, title, centered, link, sizeScale = 1 }: { plate: StudioPlate; title: string; centered: boolean; link?: string; sizeScale?: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  const sizes = studioTextSizes(plate.kind, plate.textSize);
+  const preferred = studioTextSizes(plate.kind, plate.textSize);
+  const sizes = { title: Math.round(preferred.title * sizeScale), body: Math.round(preferred.body * sizeScale) };
   useEffect(() => {
     const element = ref.current;
     if (!element) return;

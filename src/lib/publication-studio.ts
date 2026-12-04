@@ -2,8 +2,8 @@ import { STORES, type StoreId } from "./types";
 import { REGIONS, type RegionId } from "./regions";
 import { MAX_PUBLICATION_IMAGES, type PublicationGame } from "./social-publications";
 
-export type StudioMode = "news" | "story" | "comparison" | "versus" | "giveaway";
-export type StudioFormat = "post" | "story";
+export type StudioMode = "news" | "story" | "comparison" | "versus" | "giveaway" | "facebook";
+export type StudioFormat = "post" | "story" | "facebook-feed" | "facebook-square";
 export type PlateKind = "headline-image" | "text-image" | "text" | "image-caption" | "cta" | "game-offer" | "versus-cover" | "game-feature" | "versus-prices" | "bar-chart" | "giveaway-announcement" | "giveaway-winners";
 export const PLATE_LABELS: Record<PlateKind, string> = {
   "headline-image": "Título + imagen", "text-image": "Texto + imagen", text: "Solo texto", "image-caption": "Foto con epígrafe",
@@ -16,6 +16,7 @@ export const MODE_PLATES: Record<StudioMode, PlateKind[]> = {
   story: ["game-offer", "cta"], comparison: ["bar-chart"],
   versus: ["versus-cover", "game-feature", "versus-prices", "text-image", "text", "image-caption", "cta"],
   giveaway: ["giveaway-announcement", "giveaway-winners"],
+  facebook: ["headline-image", "text-image", "text", "image-caption"],
 };
 export type ChartRow = { id: string; label: string; value: string; image: string | null; showValue: boolean };
 export const STUDIO_TEXT_SIZES = { small: "Pequeño", medium: "Mediano", large: "Grande", xlarge: "Extra grande" } as const;
@@ -33,22 +34,26 @@ export type StudioPlate = {
   image: string | null; coverGameId: string; imageX: number; imageY: number; secondX: number; secondY: number;
   gameSlot: 0 | 1; stores: StoreId[]; discounts: boolean; lows: boolean; reserveLink: boolean;
   rows: ChartRow[]; unit: string; showMoreInfo: boolean; winners: string[]; textSize: StudioTextSize;
+  facebookLayout: "full" | "framed"; facebookRounded: boolean; facebookShade: number;
 };
-export type StudioDraft = { version: 1; mode: StudioMode; format: StudioFormat; region: RegionId; gameIds: string[]; plates: StudioPlate[] };
-export const publicationDimensions = (format: StudioFormat) => ({ width: 1080, height: format === "story" ? 1920 : 1350 });
+export type StudioDraft = { version: 1; mode: StudioMode; format: StudioFormat; region: RegionId; gameIds: string[]; plates: StudioPlate[]; minimalBranding: boolean; roundedEdges: boolean };
+export const publicationDimensions = (format: StudioFormat) => format.startsWith("facebook-")
+  ? { width: 1440, height: format === "facebook-square" ? 1440 : 1800 }
+  : { width: 1080, height: format === "story" ? 1920 : 1350 };
 export function newStudioPlate(kind: PlateKind, id: string): StudioPlate {
   return { id, kind, title: kind === "giveaway-announcement" ? "¡SORTEO!" : kind === "giveaway-winners" ? "¡Tenemos ganadores!" : kind === "cta" ? "¿Qué opinás?" : kind === "bar-chart" ? "Comparativa" : kind === "versus-cover" ? "¿Con cuál te quedás?" : "",
     body: kind === "cta" ? "Compará precios, consultá históricos y creá tu wishlist en BARATEAM 🤙" : "", eyebrow: "LA SELECCIÓN DE SHUX", showEyebrow: false,
-    image: null, coverGameId: "", imageX: 50, imageY: 50, secondX: 50, secondY: 50, gameSlot: 0, textSize: "medium",
+    image: null, coverGameId: "", imageX: 50, imageY: 50, secondX: 50, secondY: 50, gameSlot: 0, textSize: "medium", facebookLayout: "full", facebookRounded: true, facebookShade: 60,
     stores: [...STORES], discounts: true, lows: true, reserveLink: kind === "game-offer" || kind === "giveaway-announcement", rows: [], unit: "", showMoreInfo: true, winners: [""] };
 }
 export function newStudioDraft(mode: StudioMode, region: RegionId, id: () => string): StudioDraft {
   const kinds = mode === "versus" ? ["versus-cover", "game-feature", "game-feature", "versus-prices", "cta"] as PlateKind[]
-    : mode === "giveaway" ? MODE_PLATES.giveaway : mode === "news" ? MODE_PLATES.news : mode === "story" ? ["game-offer"] as PlateKind[] : ["bar-chart"] as PlateKind[];
+    : mode === "facebook" ? ["headline-image"] as PlateKind[] : mode === "giveaway" ? MODE_PLATES.giveaway : mode === "news" ? MODE_PLATES.news : mode === "story" ? ["game-offer"] as PlateKind[] : ["bar-chart"] as PlateKind[];
   const plates = kinds.map(kind => newStudioPlate(kind, id()));
   if (mode === "versus") plates[2].gameSlot = 1;
   if (mode === "news") { plates[0].title = "Nueva noticia"; plates.at(-1)!.body = "Seguinos en @shuxteam"; }
-  return { version: 1, mode, format: mode === "story" ? "story" : "post", region, gameIds: [], plates };
+  if (mode === "facebook") plates[0].title = "Nueva publicación";
+  return { version: 1, mode, format: mode === "facebook" ? "facebook-feed" : mode === "story" ? "story" : "post", region, gameIds: [], plates, minimalBranding: mode === "facebook", roundedEdges: true };
 }
 
 export function moveStudioPlate(plates: StudioPlate[], id: string, direction: -1 | 1) {
@@ -119,6 +124,9 @@ export function restoreStudioDraft(value: unknown, mode: StudioMode): StudioDraf
     ids.add(id);
     const plate = newStudioPlate(item.kind as PlateKind, id);
     if (typeof item.textSize === "string" && Object.hasOwn(STUDIO_TEXT_SIZES, item.textSize)) plate.textSize = item.textSize as StudioTextSize;
+    plate.facebookLayout = item.facebookLayout === "framed" ? "framed" : "full";
+    if (typeof item.facebookRounded === "boolean") plate.facebookRounded = item.facebookRounded;
+    if (typeof item.facebookShade === "number" && Number.isFinite(item.facebookShade)) plate.facebookShade = Math.max(35, Math.min(85, item.facebookShade));
     Object.assign(plate, { title: text(item.title, 180), body: text(item.body, 1600), eyebrow: text(item.eyebrow, 80), image: safeImage(item.image),
       coverGameId: text(item.coverGameId, 200), imageX: position(item.imageX), imageY: position(item.imageY), secondX: position(item.secondX), secondY: position(item.secondY),
       gameSlot: item.gameSlot === 1 ? 1 : 0, unit: text(item.unit, 20) });
@@ -129,6 +137,7 @@ export function restoreStudioDraft(value: unknown, mode: StudioMode): StudioDraf
     if (Array.isArray(item.rows)) plate.rows = item.rows.slice(0, 12).map((row: Record<string, unknown>, index: number) => ({ id: `${id}-${index}`, label: text(row?.label, 70), value: text(row?.value, 30), image: safeImage(row?.image), showValue: row?.showValue !== false }));
     return [plate];
   });
-  return { version: 1, mode, format: data.format === "story" ? "story" : "post", region: data.region as RegionId,
+  return { version: 1, mode, format: mode === "facebook" ? data.format === "facebook-square" ? "facebook-square" : "facebook-feed" : data.format === "story" ? "story" : "post", region: data.region as RegionId,
+    minimalBranding: mode === "facebook" || data.minimalBranding === true, roundedEdges: data.roundedEdges !== false,
     gameIds: Array.isArray(data.gameIds) ? data.gameIds.slice(0, 2).map(id => text(id, 200)) : [], plates };
 }

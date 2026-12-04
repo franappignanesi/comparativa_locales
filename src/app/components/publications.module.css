@@ -137,6 +137,13 @@
 .generator :global(.publicationCtaFooter) { display: grid; place-items: center; font-size: 24px; color: #c9c7bf; }
 .generator :global(.publicationCopy h2), .generator :global(.publicationCoverCopy h2) { line-height: 1.2; }
 .generator :global(.publicationPrice strong) { line-height: 1.2; }
+.generator :global(.publicationPoster[data-rounded="true"]), .generator :global(.studioPoster[data-rounded="true"]:not(.studioFacebook)) { border-radius: 32px; }
+.generator :global([data-rounded="true"] .publicationArtwork), .generator :global([data-rounded="true"] .publicationPrice), .generator :global([data-rounded="true"] .publicationCoverImages > div), .generator :global([data-rounded="true"] .publicationCoverStrips), .generator :global([data-rounded="true"] .studioArtwork), .generator :global([data-rounded="true"] .studioVersusArtwork), .generator :global([data-rounded="true"] .studioComparisonCover), .generator :global([data-rounded="true"] .studioGiveawayCard) { border-radius: 28px; overflow: hidden; }
+.generator :global([data-rounded="true"] .publicationCoverStrips > div) { border-radius: 0; }
+.generator :global([data-rounded="true"] .publicationCtaBackground > div), .generator :global([data-rounded="true"] .studioBarTrack) { border-radius: 16px; }
+.generator :global(.publicationGame[data-minimal="true"]) { grid-template-rows: 64px 450px auto minmax(340px, 1fr); }
+.generator :global(.publicationCover[data-minimal="true"]) { grid-template-rows: 64px 360px minmax(0, 1fr) 90px; }
+.generator :global(.publicationCta[data-minimal="true"]) { grid-template-rows: 64px minmax(0, 1fr); }
 
 .studioModes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .studioModes button { font-size: 13px; }
@@ -157,6 +164,15 @@
 .generator :global(.studioPoster) { box-sizing: border-box; width: 1080px; height: 1350px; padding: 56px; display: flex; flex-direction: column; gap: 24px; background: #111111; color: #f5f0df; overflow: hidden; font-family: inherit; --studio-accent: #ffcf00; }
 .generator :global(.studioPoster *) { box-sizing: border-box; letter-spacing: 0; }
 .generator :global(.studioPoster.studio-story) { height: 1920px; padding: 160px 64px 220px; }
+.generator :global(.studioPoster.studioFacebook) { position: relative; width: 1440px; height: 1800px; padding: 88px; justify-content: flex-end; gap: 0; isolation: isolate; }
+.generator :global(.studioFacebook.studio-facebook-square) { height: 1440px; }
+.generator :global(.studioFacebookImage), .generator :global(.studioFacebookShade) { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.generator :global(.studioFacebookImage img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+.generator :global(.studioFacebook[data-rounded="true"] .studioFacebookImage), .generator :global(.studioFacebook[data-rounded="true"] .studioFacebookShade) { border-radius: 40px; }
+.generator :global(.studioFacebook[data-layout="framed"] .studioFacebookImage), .generator :global(.studioFacebook[data-layout="framed"] .studioFacebookShade) { inset: 24px; }
+.generator :global(.studioFacebookBrand) { position: absolute; top: 72px; left: 72px; width: 112px; height: 112px; filter: drop-shadow(0 2px 8px #0008); }
+.generator :global(.studioFacebook .studioAdaptiveCopy) { position: relative; max-height: 55%; gap: 24px; text-shadow: 0 2px 12px #0009; }
+.generator :global(.studioFacebook .studioAdaptiveCopy > p) { color: #f5f0df; }
 .generator :global(.studioNews) { --studio-accent: #f8c813; background: #121212; }
 .generator :global(.studioHeader) { height: 64px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .generator :global(.studioHeader > div), .generator :global(.studioHeader > span) { display: flex; align-items: center; gap: 14px; }

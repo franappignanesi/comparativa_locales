@@ -14,7 +14,7 @@ import { PublicationStudioPoster } from "./PublicationStudioPoster";
 import styles from "./publications.module.css";
 
 type SearchGame = { id: string; title: string };
-const MODE_NAMES: Record<StudioMode, string> = { news: "Noticias", story: "Historia de juego", comparison: "Gráfico comparativo", versus: "Versus", giveaway: "Sorteo" };
+const MODE_NAMES: Record<StudioMode, string> = { news: "Noticias", story: "Historia de juego", comparison: "Gráfico comparativo", versus: "Versus", giveaway: "Sorteo", facebook: "Post comunidad" };
 async function loadGame(id: string, region: RegionId): Promise<PublicationGame> {
   const response = await fetch(`/api/admin/publications?gameId=${encodeURIComponent(id)}&region=${region}`, { cache: "no-store", signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Tu sesión admin venció. Volvé a iniciar sesión." : "No pudimos cargar el juego. Reintentá.");
@@ -33,7 +33,7 @@ export function PublicationStudioEditor({ mode, initialRegion }: { mode: StudioM
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchGame[]>([]);
   const [searching, setSearching] = useState(false);
-  const [gameTarget, setGameTarget] = useState<"first" | "second" | "image">(mode === "news" ? "image" : "first");
+  const [gameTarget, setGameTarget] = useState<"first" | "second" | "image">(mode === "news" || mode === "facebook" ? "image" : "first");
   const [newKind, setNewKind] = useState<PlateKind>(MODE_PLATES[mode][0]);
   const [width, setWidth] = useState(400);
   const viewport = useRef<HTMLDivElement>(null);
@@ -166,14 +166,18 @@ export function PublicationStudioEditor({ mode, initialRegion }: { mode: StudioM
 
   return <section className={styles.generator} aria-label={`Generador: ${MODE_NAMES[mode]}`}>
     <div className={styles.toolbar}><h2>{MODE_NAMES[mode]}</h2><div>
-      <select aria-label="Formato de publicación" value={draft.format} disabled={disabled} onChange={event => setDraft(current => ({ ...current, format: event.target.value === "story" ? "story" : "post" }))}><option value="post">Post 4:5</option><option value="story">Historia 9:16</option></select>
-      {mode !== "news" && mode !== "comparison" ? <select aria-label="País de la publicación" value={draft.region} disabled={disabled} onChange={event => void refresh(event.target.value as RegionId)}>{REGIONS.map(region => <option key={region.id} value={region.id}>{region.label}</option>)}</select> : null}
+      <select aria-label="Formato de publicación" value={draft.format} disabled={disabled} onChange={event => setDraft(current => ({ ...current, format: event.target.value as StudioDraft["format"] }))}>{mode === "facebook" ? <><option value="facebook-feed">Feed 4:5</option><option value="facebook-square">Cuadrado 1:1</option></> : <><option value="post">Post 4:5</option><option value="story">Historia 9:16</option></>}</select>
+      {mode !== "news" && mode !== "comparison" && mode !== "facebook" ? <select aria-label="País de la publicación" value={draft.region} disabled={disabled} onChange={event => void refresh(event.target.value as RegionId)}>{REGIONS.map(region => <option key={region.id} value={region.id}>{region.label}</option>)}</select> : null}
       <button disabled={disabled} title="Actualizar precios guardados" aria-label="Actualizar precios guardados" onClick={() => void refresh()}><RefreshCw size={17} /></button>
     </div></div>
     {error ? <p className={styles.error} role="alert">{error}</p> : null}
     <div className={styles.workspace}><div className={styles.editor}>
-      {mode !== "comparison" ? <fieldset className={styles.settings} disabled={disabled}><legend>{mode === "news" ? "Imagen de un juego" : "Juegos"}</legend>
-        {mode !== "news" ? <label>Destino<select aria-label="Destino del juego" value={gameTarget} onChange={event => setGameTarget(event.target.value as typeof gameTarget)}><option value="first">{mode === "versus" ? "Juego 1" : mode === "giveaway" ? "Juego del sorteo" : "Juego de la historia"}</option>{mode === "versus" ? <option value="second">Juego 2</option> : null}<option value="image">Imagen de esta placa</option></select></label> : null}
+      {mode !== "facebook" ? <fieldset className={styles.settings} disabled={disabled}><legend>Estética</legend>
+        <label><input type="checkbox" checked={draft.roundedEdges} onChange={event => setDraft(current => ({ ...current, roundedEdges: event.target.checked }))} />Bordes redondeados</label>
+        <label><input type="checkbox" checked={draft.minimalBranding} onChange={event => setDraft(current => ({ ...current, minimalBranding: event.target.checked }))} />Branding minimalista</label>
+      </fieldset> : null}
+      {mode !== "comparison" ? <fieldset className={styles.settings} disabled={disabled}><legend>{mode === "news" || mode === "facebook" ? "Imagen de un juego" : "Juegos"}</legend>
+        {mode !== "news" && mode !== "facebook" ? <label>Destino<select aria-label="Destino del juego" value={gameTarget} onChange={event => setGameTarget(event.target.value as typeof gameTarget)}><option value="first">{mode === "versus" ? "Juego 1" : mode === "giveaway" ? "Juego del sorteo" : "Juego de la historia"}</option>{mode === "versus" ? <option value="second">Juego 2</option> : null}<option value="image">Imagen de esta placa</option></select></label> : null}
         {draft.gameIds.map((id, index) => id ? <span className={styles.selectedGame} key={index}>{index + 1}. {games[id]?.title ?? "Cargando juego..."}</span> : null)}
         <label className={styles.search}><Search size={16} /><input placeholder="Buscar juego..." aria-label="Buscar juego para la placa" value={query} maxLength={120} onChange={event => setQuery(event.target.value)} /></label>
         <div className={styles.results}>{searching ? <span className={styles.status}><LoaderCircle size={16} />Buscando...</span> : results.map(game => <button type="button" key={game.id} onClick={() => void chooseGame(game.id)}><span>{game.title}</span><Plus size={16} /></button>)}</div>
@@ -192,6 +196,11 @@ export function PublicationStudioEditor({ mode, initialRegion }: { mode: StudioM
           <label>Título<input value={selected.title} maxLength={180} onChange={event => edit({ title: event.target.value })} /></label>
           <label>Texto<textarea value={selected.body} maxLength={1600} rows={5} onChange={event => edit({ body: event.target.value })} /></label>
           {studioHasTextSize(selected.kind) ? <label>Tamaño de texto<select aria-label="Tamaño de texto" value={selected.textSize} onChange={event => edit({ textSize: event.target.value as StudioPlate["textSize"] })}>{Object.entries(STUDIO_TEXT_SIZES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : null}
+          {mode === "facebook" ? <>
+            <label>Composición<select aria-label="Composición de Facebook" value={selected.facebookLayout} onChange={event => edit({ facebookLayout: event.target.value === "framed" ? "framed" : "full" })}><option value="full">Imagen completa</option><option value="framed">Imagen enmarcada</option></select></label>
+            <label><input type="checkbox" checked={selected.facebookRounded} onChange={event => edit({ facebookRounded: event.target.checked })} />Bordes redondeados</label>
+            <label>Oscurecimiento · {selected.facebookShade}%<input aria-label="Oscurecimiento del degradado" type="range" min={35} max={85} value={selected.facebookShade} onChange={event => edit({ facebookShade: Number(event.target.value) })} /></label>
+          </> : null}
           <label><input type="checkbox" checked={selected.showEyebrow} onChange={event => edit({ showEyebrow: event.target.checked })} />Mostrar epígrafe</label>
           {selected.showEyebrow ? <label>Epígrafe<input value={selected.eyebrow} maxLength={80} onChange={event => edit({ eyebrow: event.target.value })} /></label> : null}
           {mode === "versus" && selected.kind === "game-feature" ? <label>Juego de la placa<select value={selected.gameSlot} onChange={event => edit({ gameSlot: event.target.value === "1" ? 1 : 0 })}><option value="0">Juego 1</option><option value="1">Juego 2</option></select></label> : null}

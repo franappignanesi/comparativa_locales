@@ -30,7 +30,7 @@ export function AdminPublications({ initialRegion }: { initialRegion: RegionId }
   const [includeCta, setIncludeCta] = useState(true);
   const [ctaQuestion, setCtaQuestion] = useState("");
   const [preview, setPreview] = useState<"game" | "cover" | "cta">("game");
-  const [options, setOptions] = useState<PosterOptions>({ hideMissing: true, hideStale: true, discounts: true, lows: true, showEyebrow: true, eyebrow: "LA SELECCIÓN DE SHUX" });
+  const [options, setOptions] = useState<PosterOptions>({ hideMissing: true, hideStale: true, discounts: true, lows: true, showEyebrow: true, eyebrow: "LA SELECCIÓN DE SHUX", minimalBranding: false, roundedEdges: true });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -78,7 +78,7 @@ export function AdminPublications({ initialRegion }: { initialRegion: RegionId }
         if (typeof saved.ctaQuestion === "string") setCtaQuestion(saved.ctaQuestion.slice(0, 120));
         if (saved.options && typeof saved.options === "object") setOptions(current => ({
           ...current,
-          ...Object.fromEntries(["hideMissing", "hideStale", "discounts", "lows", "showEyebrow"].filter(key => typeof saved.options[key] === "boolean").map(key => [key, saved.options[key]])),
+          ...Object.fromEntries(["hideMissing", "hideStale", "discounts", "lows", "showEyebrow", "minimalBranding", "roundedEdges"].filter(key => typeof saved.options[key] === "boolean").map(key => [key, saved.options[key]])),
           eyebrow: typeof saved.options.eyebrow === "string" ? saved.options.eyebrow.slice(0, 60) : current.eyebrow,
         }));
         if (typeof saved.coverTitle === "string") setCoverTitle(saved.coverTitle.slice(0, 72));
@@ -250,6 +250,8 @@ export function AdminPublications({ initialRegion }: { initialRegion: RegionId }
         </fieldset>
         <fieldset disabled={Boolean(busy)} className={styles.settings}>
           <legend>Juegos</legend>
+          <label><input type="checkbox" checked={options.roundedEdges !== false} onChange={event => setOptions(current => ({ ...current, roundedEdges: event.target.checked }))} />Bordes redondeados</label>
+          <label><input type="checkbox" checked={options.minimalBranding === true} onChange={event => setOptions(current => ({ ...current, minimalBranding: event.target.checked }))} />Branding minimalista</label>
           <label><input type="checkbox" checked={options.showEyebrow} onChange={event => setOptions(current => ({ ...current, showEyebrow: event.target.checked }))} />Mostrar epígrafe</label>
           {options.showEyebrow ? <label>Epígrafe<input maxLength={60} value={options.eyebrow} onChange={event => setOptions(current => ({ ...current, eyebrow: event.target.value }))} /></label> : null}
           <label><input type="checkbox" checked={options.hideMissing} onChange={event => setOptions(current => ({ ...current, hideMissing: event.target.checked }))} />Ocultar tiendas sin dato</label>
@@ -275,7 +277,7 @@ export function AdminPublications({ initialRegion }: { initialRegion: RegionId }
         </div> : null}</div>
         {selected ? <div ref={viewport} className={styles.viewport}>
           <div style={{ transform: `scale(${width / 1080})`, transformOrigin: "top left" }}>
-            {preview === "cover" && includeCover ? <PublicationCover drafts={drafts} title={coverTitle} subtitle={coverSubtitle ?? undefined} showSubtitle={showCoverSubtitle} showImages={coverImages} layout={coverLayout} showCallout={showCallout} callout={coverCallout} total={total} /> : preview === "cta" && includeCta ? <PublicationCta drafts={drafts} question={ctaQuestion} total={total} backgroundGames={backgroundGames} /> : <PublicationPoster draft={selected} options={options} index={drafts.indexOf(selected) + 1 + Number(includeCover)} total={total} />}
+            {preview === "cover" && includeCover ? <PublicationCover drafts={drafts} title={coverTitle} subtitle={coverSubtitle ?? undefined} showSubtitle={showCoverSubtitle} showImages={coverImages} layout={coverLayout} showCallout={showCallout} callout={coverCallout} total={total} appearance={options} /> : preview === "cta" && includeCta ? <PublicationCta drafts={drafts} question={ctaQuestion} total={total} backgroundGames={backgroundGames} appearance={options} /> : <PublicationPoster draft={selected} options={options} index={drafts.indexOf(selected) + 1 + Number(includeCover)} total={total} />}
           </div>
         </div> : <div className={styles.empty}><ImagePlus size={32} /><p>Elegí un juego</p></div>}
         <div className={styles.actions}>
@@ -288,9 +290,9 @@ export function AdminPublications({ initialRegion }: { initialRegion: RegionId }
       </div>
     </div>
     <div className={styles.exportRoot} ref={exports} aria-hidden="true">
-      {includeCover && drafts.length ? <div data-publication-export="cover"><PublicationCover drafts={drafts} title={coverTitle} subtitle={coverSubtitle ?? undefined} showSubtitle={showCoverSubtitle} showImages={coverImages} layout={coverLayout} showCallout={showCallout} callout={coverCallout} total={total} /></div> : null}
+      {includeCover && drafts.length ? <div data-publication-export="cover"><PublicationCover drafts={drafts} title={coverTitle} subtitle={coverSubtitle ?? undefined} showSubtitle={showCoverSubtitle} showImages={coverImages} layout={coverLayout} showCallout={showCallout} callout={coverCallout} total={total} appearance={options} /></div> : null}
       {drafts.map((draft, index) => <div key={draft.game.id} data-publication-export={`game-${draft.game.id}`}><PublicationPoster draft={draft} options={options} index={index + 1 + Number(includeCover)} total={total} /></div>)}
-      {includeCta && drafts.length ? <div data-publication-export="cta"><PublicationCta drafts={drafts} question={ctaQuestion} total={total} backgroundGames={backgroundGames} /></div> : null}
+      {includeCta && drafts.length ? <div data-publication-export="cta"><PublicationCta drafts={drafts} question={ctaQuestion} total={total} backgroundGames={backgroundGames} appearance={options} /></div> : null}
     </div>
   </section>;
 }

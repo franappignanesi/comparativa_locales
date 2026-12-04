@@ -14,6 +14,71 @@ const games = { first: game, second: { ...game, id: "second", title: "Juego dos"
 let counter = 0;
 const id = () => `test-${counter++}`;
 
+test("minimal branding removes automatic marks and footers across studio modes without losing draft text", () => {
+  for (const mode of ["news", "story", "comparison", "versus", "giveaway"] as const) {
+    const draft = { ...newStudioDraft(mode, "AR", id), gameIds: ["first", "second"], minimalBranding: true };
+    for (const plate of draft.plates) {
+      const originalBody = plate.body;
+      const html = renderToStaticMarkup(<PublicationStudioPoster draft={draft} plate={plate} games={games} index={0} />);
+      assert.doesNotMatch(html, /BARATEAM|shuxteam\.com|@shuxteam|studioFooter|studioWatermark|<small>01/);
+      assert.match(html, /alt="SHUX"/);
+      assert.match(html, /data-rounded="true"/);
+      assert.equal(plate.body, originalBody);
+    }
+    const saved = restoreStudioDraft(draft, mode)!;
+    assert.equal(saved.minimalBranding, true);
+    saved.roundedEdges = false;
+    assert.equal(restoreStudioDraft(saved, mode)!.roundedEdges, false);
+    const legacy = JSON.parse(JSON.stringify(draft));
+    delete legacy.minimalBranding; delete legacy.roundedEdges;
+    assert.equal(restoreStudioDraft(legacy, mode)!.minimalBranding, false);
+    assert.equal(restoreStudioDraft(legacy, mode)!.roundedEdges, true);
+  }
+});
+
+test("Facebook presets use native feed and square dimensions and only the SHUX logo", () => {
+  const draft = newStudioDraft("facebook", "AR", id);
+  assert.equal(draft.format, "facebook-feed");
+  assert.deepEqual(publicationDimensions(draft.format), { width: 1440, height: 1800 });
+  assert.deepEqual(publicationDimensions("facebook-square"), { width: 1440, height: 1440 });
+  for (const format of ["facebook-feed", "facebook-square"] as const) {
+    draft.format = format;
+    const plate = { ...draft.plates[0], title: "Nueva consola", body: "Una noticia para compartir", image: "data:image/png;base64,AAAA", imageX: 20, imageY: 70 };
+    const html = renderToStaticMarkup(<PublicationStudioPoster draft={draft} plate={plate} games={{}} index={0} />);
+    assert.match(html, /studioFacebookBrand/);
+    assert.match(html, /alt="SHUX"/);
+    assert.match(html, /linear-gradient/);
+    assert.match(html, /object-position:20% 70%/);
+    assert.doesNotMatch(html, /BARATEAM|shuxteam\.com|studioFooter|studioHeader|Argentina|01 \/|studioWatermark/);
+    assert.equal(studioPlateError(plate, [], {}), null);
+  }
+});
+
+test("Facebook framing, shade and format restore safely and do not alter other presets", () => {
+  const draft = newStudioDraft("facebook", "AR", id);
+  Object.assign(draft.plates[0], { facebookLayout: "framed", facebookRounded: false, facebookShade: 85 });
+  draft.format = "facebook-square";
+  const restored = restoreStudioDraft(draft, "facebook")!;
+  assert.equal(restored.plates[0].facebookLayout, "framed");
+  assert.equal(restored.plates[0].facebookRounded, false);
+  assert.equal(restored.plates[0].facebookShade, 85);
+  assert.equal(restored.format, "facebook-square");
+  const invalid = JSON.parse(JSON.stringify(draft));
+  invalid.plates[0].facebookShade = 200;
+  invalid.plates[0].facebookLayout = "invalid";
+  invalid.format = "story";
+  assert.equal(restoreStudioDraft(invalid, "facebook")!.plates[0].facebookShade, 85);
+  assert.equal(restoreStudioDraft(invalid, "facebook")!.plates[0].facebookLayout, "full");
+  assert.equal(restoreStudioDraft(invalid, "facebook")!.format, "facebook-feed");
+  const news = newStudioDraft("news", "AR", id);
+  assert.equal(news.format, "post");
+  const legacy = JSON.parse(JSON.stringify(news));
+  delete legacy.plates[0].facebookRounded;
+  delete legacy.plates[0].facebookShade;
+  assert.equal(restoreStudioDraft(legacy, "news")!.plates[0].facebookShade, 60);
+  assert.equal(restoreStudioDraft(legacy, "news")!.format, "post");
+});
+
 test("editorial font sizes persist per plate, duplicate independently and restore legacy drafts safely", () => {
   const draft = newStudioDraft("news", "AR", id);
   assert.equal(draft.plates[0].textSize, "medium");

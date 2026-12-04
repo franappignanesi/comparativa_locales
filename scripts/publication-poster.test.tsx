@@ -11,6 +11,18 @@ const draft: PublicationDraft = { headline: "Dishonored", description: "Para el 
 } };
 const options = { hideMissing: true, hideStale: true, discounts: true, lows: true, showEyebrow: true, eyebrow: "Elegidos por la comunidad" };
 
+test("minimal branding reaches every carousel image, including cover and closing", () => {
+  const appearance = { minimalBranding: true, roundedEdges: true };
+  for (const poster of [<PublicationPoster draft={draft} options={{ ...options, ...appearance }} index={1} total={3} />,
+    <PublicationCover drafts={[draft]} title="Ofertas" appearance={appearance} />,
+    <PublicationCta drafts={[draft]} question="¿Con cuál te quedás?" total={3} appearance={appearance} />]) {
+    const html = renderToStaticMarkup(poster);
+    assert.match(html, /alt="SHUX"/);
+    assert.match(html, /data-rounded="true"/);
+    assert.doesNotMatch(html, /BARATEAM|shuxteam\.com|Una herramienta de Shux|publicationPosterFooter|publicationCtaFooter|Argentina/);
+  }
+});
+
 test("poster supports custom or hidden epigraph and adapts to store count", () => {
   const html = renderToStaticMarkup(<PublicationPoster draft={draft} options={options} index={2} total={4} />);
   assert.match(html, /Elegidos por la comunidad/);
