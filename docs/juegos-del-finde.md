@@ -203,7 +203,7 @@ La fecha completa se obtiene de la etiqueta de Steam: cuando omite el año, corr
 | [Crash Bandicoot™ N. Sane Trilogy](https://store.steampowered.com/app/731490/) | 2 de septiembre de 2023 | Recomendado | [Ver video](https://www.instagram.com/p/CwsMWmnuH18/) | 731490 |
 | [Blasphemous](https://store.steampowered.com/app/774361/) | 19 de agosto de 2023 | Recomendado | [Ver video](https://www.instagram.com/p/CwGb7R1rSm0/) | 774361 |
 | [Dishonored](https://store.steampowered.com/app/205100/) | 11 de agosto de 2023 | Recomendado | [Ver video](https://www.instagram.com/p/CvzpAPlMsGg/) | 205100 |
-| [BioShock™](https://store.steampowered.com/app/7670/) | 5 de agosto de 2023 | Recomendado | [Ver video](https://www.instagram.com/p/Cvk6xfurMzQ/) | 7670 |
+| [BioShock™ (2007)](https://store.steampowered.com/app/7670/) | 5 de agosto de 2023 | Recomendado | [Ver video](https://www.instagram.com/p/Cvk6xfurMzQ/) | 7670 |
 | [Void Bastards](https://store.steampowered.com/app/857980/) | 28 de julio de 2023 | Recomendado | [Ver video](https://www.instagram.com/p/CvQa6eJpFGQ/) | 857980 |
 | [Hotshot Racing](https://store.steampowered.com/app/609920/) | 21 de julio de 2023 | Recomendado | [Ver video](https://www.instagram.com/p/Cu-NxZnskTl/) | 609920 |
 | [Far Cry® 6](https://store.steampowered.com/app/2369390/) | 15 de julio de 2023 | Informativo | [Ver video](https://youtu.be/TlH1fG36fv0) | 2369390 |
