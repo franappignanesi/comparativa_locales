@@ -56,11 +56,13 @@ import { PopularWishlist } from "@/app/components/PopularWishlist";
 import { AutumnSelectionVideo } from "@/app/components/AutumnSelectionVideo";
 import { AutumnNavLink } from "@/app/components/AutumnNavLink";
 import { AutumnLeafBudget } from "@/app/components/AutumnLeafBudget";
-import { AUTUMN_FILTER, AUTUMN_OFFERS_ENABLED, activeCatalogFilter, steamAtHistoricalLow, steamOfferDiscount } from "@/lib/autumn-offers";
+import { activeCatalogFilter, steamAtHistoricalLow, steamOfferDiscount } from "@/lib/autumn-offers";
+import { getActiveOfferSeason, offerSeasonForFilter } from "@/lib/seasonal-offers";
 import { CommunityOffers, OfferVoteButton, useCommunityVotes } from "@/app/components/CommunityOffers";
 import { AutumnLeaves } from "@/app/components/AutumnLeaves";
 
 type ApiPayload = {
+  seasonalSelection?: CatalogResponse["seasonalSelection"];
   autumnSelection?: CatalogResponse["autumnSelection"];
   featuredWeekend?: CatalogResponse["featuredWeekend"];
   weekend?: CatalogResponse["weekend"];
@@ -166,7 +168,9 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
   const [wishlist, setWishlist] = useState<WishlistGame[]>([]);
   const [wishlistAlerts, setWishlistAlerts] = useState<WishlistAlert[]>([]);
   const [enabledStores, setEnabledStores] = useState<StoreId[]>([...STORES]);
-  const communityVotes = useCommunityVotes(filter === AUTUMN_FILTER, user?.sub, region);
+  const offerSeason = offerSeasonForFilter(filter);
+  const activeSeason = getActiveOfferSeason();
+  const communityVotes = useCommunityVotes(Boolean(offerSeason), user?.sub, region);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 900px)");
@@ -293,8 +297,10 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
   }
 
   const summary = payload.analysis.broad;
-  const selectedRow = selectedGameId ? payload.latest.prices.find((row) => row.gameId === selectedGameId) ?? payload.autumnSelection?.find(row => row.gameId === selectedGameId) ?? (payload.featuredWeekend?.gameId === selectedGameId ? payload.featuredWeekend : null) ?? (extraSelectedRow?.gameId === selectedGameId ? extraSelectedRow : null) : null;
-  const autumn = filter === AUTUMN_FILTER;
+  const seasonalSelection = payload.seasonalSelection ?? payload.autumnSelection ?? [];
+  const selectedRow = selectedGameId ? payload.latest.prices.find((row) => row.gameId === selectedGameId) ?? seasonalSelection.find(row => row.gameId === selectedGameId) ?? (payload.featuredWeekend?.gameId === selectedGameId ? payload.featuredWeekend : null) ?? (extraSelectedRow?.gameId === selectedGameId ? extraSelectedRow : null) : null;
+  const autumn = Boolean(offerSeason);
+  const collapsedSelectionCount = offerSeason?.videoId ? 3 : 4;
   const queryActive = query.trim().length > 0;
   const searchPending = query.trim() !== debouncedQuery.trim() || loading;
 
@@ -374,10 +380,10 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
     setCategory("todas");
   }
 
-  function navigateFilter(nextFilter: string, nextSort = nextFilter === AUTUMN_FILTER ? "relevancia" : sort) {
+  function navigateFilter(nextFilter: string, nextSort = offerSeasonForFilter(nextFilter) ? "relevancia" : sort) {
     setFilter(nextFilter);
     setSort(nextSort);
-    const path = nextFilter === AUTUMN_FILTER ? "/ofertas-de-otono" : nextFilter === WEEKEND_FILTER ? "/biblioteca/juego-del-finde" : "/biblioteca";
+    const path = offerSeasonForFilter(nextFilter)?.path ?? (nextFilter === WEEKEND_FILTER ? "/biblioteca/juego-del-finde" : "/biblioteca");
     const params = new URLSearchParams({ filter: nextFilter, sort: nextSort });
     if (query.trim()) params.set("query", query.trim());
     router.push(`${path}?${params.toString()}`, { scroll: false });
@@ -442,8 +448,8 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
   }
 
   return (
-    <div className={`appShell catalogCards${autumn ? " autumnOffers" : ""}`}>
-      {autumn ? <AutumnLeaves /> : null}
+    <div className={`appShell catalogCards${autumn ? " autumnOffers" : ""}${offerSeason?.id === "winter" ? " winterOffers" : ""}`}>
+      {autumn ? <AutumnLeaves winter={offerSeason?.id === "winter"} /> : null}
       <nav className="brandBar">
         <div className="brandCluster">
           <Link className="brand" href="/">BARATEAM</Link>
@@ -462,7 +468,7 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
         </div>
       </nav>
 
-      <MobilePrimaryNav current={autumn ? "autumn" : "library"} />
+      <MobilePrimaryNav current={offerSeason?.id ?? "library"} />
 
       <aside className="sideNav">
         <div className="sideHeader">
@@ -514,7 +520,7 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
       <main className="page">
         {filter === WEEKEND_FILTER && payload.weekend ? <WeekendShowcase games={payload.weekend.games} offers={payload.weekend.offers} enabledStores={enabledStores} onOpen={openWeekendGame} /> : <header className="heroHeader">
           <div>
-            <h1>{autumn ? "Ofertas de otoño" : "¡Compará precios de juegos!"}</h1>
+            <h1>{offerSeason?.title ?? "¡Compará precios de juegos!"}</h1>
           </div>
         </header>}
 
@@ -527,10 +533,10 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
           {loading ? <div className="catalogRefreshIndicator" role="status"><span />Actualizando precios...</div> : null}
           {!enabledStores.includes("steam") ? <p role="status">Activá Steam en tus tiendas para ver sus ofertas.</p> : <>
             <div className="gameGrid" id="autumn-selection-games">
-              <AutumnSelectionVideo />
-              {(payload.autumnSelection ?? []).slice(0, autumnExpanded ? undefined : 3).map(row => renderCatalogCard(row, true))}
+              {offerSeason?.videoId ? <AutumnSelectionVideo videoId={offerSeason.videoId} title={`Selección de ${offerSeason.title.toLowerCase()} de SHUX en YouTube`} /> : null}
+              {seasonalSelection.slice(0, autumnExpanded ? undefined : collapsedSelectionCount).map(row => renderCatalogCard(row, true))}
             </div>
-            {(payload.autumnSelection?.length ?? 0) > 3 ? <div className="autumnExpand"><button type="button" className="button" aria-expanded={autumnExpanded} aria-controls="autumn-selection-games" onClick={() => {
+            {seasonalSelection.length > collapsedSelectionCount ? <div className="autumnExpand"><button type="button" className="button" aria-expanded={autumnExpanded} aria-controls="autumn-selection-games" onClick={() => {
               if (autumnExpanded) document.getElementById("autumn-selection-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
               setAutumnExpanded(current => !current);
             }}><ChevronDown size={18} className={autumnExpanded ? "expanded" : ""} />{autumnExpanded ? "Ver menos" : "Ver todos"}</button></div> : null}
@@ -596,7 +602,7 @@ function BibliotecaContent({ initialPayload, initialFilter, initialSort, searchP
             <select value={filter} onChange={(event) => navigateFilter(event.target.value)} aria-label="Filtro">
               <option value="todos">Todos</option>
               <option value="ofertas">Ofertas 🎁</option>
-              {AUTUMN_OFFERS_ENABLED ? <option value={AUTUMN_FILTER}>Ofertas de otoño</option> : null}
+              {activeSeason ? <option value={activeSeason.filter}>{activeSeason.title}</option> : null}
               <option value="diferencias">Más baratos que Steam 👀</option>
               <option value="historicos">Mínimos históricos 📉</option>
               <option value={WEEKEND_FILTER}>Juego del finde</option>

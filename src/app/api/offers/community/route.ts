@@ -5,10 +5,12 @@ import { getGameSample } from "@/lib/sample-builder";
 import { expandLatestWithSample } from "@/lib/catalog";
 import { steamOfferDiscount } from "@/lib/autumn-offers";
 import { REGIONS, type RegionId } from "@/lib/regions";
+import { getActiveOfferSeason } from "@/lib/seasonal-offers";
 
 export async function GET(request: Request) {
   const region = new URL(request.url).searchParams.get("region") ?? "AR";
   if (!REGIONS.some(item => item.id === region)) return NextResponse.json({ message: "Región no válida." }, { status: 400 });
+  if (!getActiveOfferSeason()) return NextResponse.json({ games: [], counts: {} }, { headers: { "Cache-Control": "no-store" } });
   try {
     const [ranking, latest, sample] = await Promise.all([getOfferRanking(), getLatestPrices({ region: region as RegionId, refresh: false, useCachedExchangeRate: true }), getGameSample()]);
     const rows = new Map(expandLatestWithSample(latest, sample).prices.map(row => [row.gameId, row]));

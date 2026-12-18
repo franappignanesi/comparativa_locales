@@ -2586,6 +2586,29 @@ select option {
 @media (max-width: 700px) { .autumnFallingLeaf:nth-child(n+4), .autumnLeavesForeground .autumnFallingLeaf:nth-child(n+2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .autumnLeaves { display: none; } .autumnLeaves *, .autumnLeaves svg { animation: none; } }
 
+.sideLink.winterNavLink { border-color: #70bad0; color: #cceef8; }
+.sideLink.winterNavLink.active { background: #cceef8; color: #101a1d; }
+.mobilePrimaryNav .mobileWinterLink { color: #bde9f6; }
+.autumnLeafBudget[data-season="winter"] { color: #bde9f6; border-color: #47717c; }
+.winterOffers .autumnSelection { border-color: #3e5961; border-left-color: #92d5e8; background: #131718; }
+.winterOffers .autumnSectionHeading h2, .winterOffers .communityHeading h2,
+.winterOffers .autumnVideoCopy h3 { color: #cceef8; }
+.winterOffers .autumnEyebrow, .winterOffers .autumnLowTag { color: #9ce4c5; }
+.winterOffers .autumnExpand .button { border-color: #70bad0; color: #d9f5fc; background: #203036; }
+.offerVote[data-season="winter"] { border-color: #70a8b8; color: #d1edf5; background: #131e22ed; }
+.offerVote[data-season="winter"].active { border-color: #9ce4c5; background: #9ce4c5; color: #102c20; }
+.winterOffers .voteBudget { color: #9ce4c5; }
+.winterOffers .communityControls button { border-color: #44636d; color: #cceef8; background: #172024; }
+.winterOffers .communityRail { scrollbar-color: #5f8d9b #171717; }
+.winterOffers .communityGame, .winterOffers .autumnVideoCard { border-color: #3e5961; background: #14191b; }
+.winterOffers .communityRank { background: #bde9f6; color: #13232a; }
+.winterOffers .communityCover { background: #232c30; }
+.winterOffers .communityHeading p { color: #d0dadd; }
+.winterOffers .communityEmpty { border-color: #44636d; color: #bbd5dd; }
+.winterSnowfall .autumnFallingLeaf:nth-child(n) { color: #d4edf5; }
+.winterSnowfall .autumnLeafSway svg { fill: none; animation: winterSnowTurn 18s linear infinite; }
+@keyframes winterSnowTurn { to { transform: rotate(180deg); } }
+
 .discountRibbon-steam {
   background: #2a8cff;
 }

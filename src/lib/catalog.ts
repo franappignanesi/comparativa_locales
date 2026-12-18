@@ -6,7 +6,8 @@ import { getGameSample } from "./sample-builder";
 import type { GameSample, LatestPrices, NormalizedPrice, PriceHistoryReport, StoreId } from "./types";
 import { STORES } from "./types";
 import { getWeekendGames, WEEKEND_FILTER, type WeekendGame } from "./weekend-games";
-import { AUTUMN_FILTER, AUTUMN_SELECTION, steamIdentity, steamOfferDiscount, steamOfferScore } from "./autumn-offers";
+import { AUTUMN_FILTER, activeCatalogFilter, steamIdentity, steamOfferDiscount, steamOfferScore } from "./autumn-offers";
+import { offerSeasonForFilter } from "./seasonal-offers";
 
 export type CatalogMode = "strict" | "broad";
 
@@ -26,6 +27,7 @@ export type CatalogParams = {
 };
 
 export type CatalogResponse = {
+  seasonalSelection?: PriceRow[];
   autumnSelection?: PriceRow[];
   featuredWeekend?: PriceRow;
   weekend?: { games: Array<WeekendGame & { gameId: string; coverUrl: string | null }>; offers: PriceRow[] };
@@ -54,6 +56,7 @@ const DEFAULT_LIMIT = 60;
 const MAX_LIMIT = 120;
 
 export async function getCatalogPage(params: CatalogParams = {}): Promise<CatalogResponse> {
+  params = { ...params, filter: activeCatalogFilter(params.filter ?? "todos") };
   const region = params.region ?? DEFAULT_REGION;
   const [sample, latest] = await Promise.all([getGameSample(), getLatestPrices({ refresh: params.refresh, region, useCachedExchangeRate: params.useCachedExchangeRate })]);
   const strictIds = new Set(sample.strictSample.map((game) => game.id));
@@ -77,9 +80,10 @@ export async function getCatalogPage(params: CatalogParams = {}): Promise<Catalo
     broad: analyzePrices(expandedLatest, broadIds, activeStores)
   };
   const mode = params.mode === "strict" ? "strict" : "broad";
-  const autumn = params.filter === AUTUMN_FILTER;
+  const season = offerSeasonForFilter(params.filter);
+  const autumn = Boolean(season);
   const gamesById = new Map(sample.broadSample.map(game => [game.id, game]));
-  const autumnSelection = autumn && activeStores.includes("steam") ? AUTUMN_SELECTION.flatMap(item => {
+  const autumnSelection = season && activeStores.includes("steam") ? season.selection.flatMap(item => {
     const game = sample.broadSample.find(game => steamIdentity(game.identifiers) === steamIdentity(item));
     const row = expandedLatest.prices.find(row => row.gameId === game?.id);
     return row ? [{ ...row, gameTitle: item.title }] : [];
@@ -89,7 +93,7 @@ export async function getCatalogPage(params: CatalogParams = {}): Promise<Catalo
   const offset = Math.max(0, params.offset ?? 0);
   const filtered = filterAndSortRows(expandedLatest.prices, sample, analysis[mode], { ...params, stores: activeStores, mode });
   if (autumn && (params.sort ?? "relevancia") === "relevancia") {
-    const scores = new Map(filtered.map(row => [row.gameId, steamOfferScore(row, gamesById.get(row.gameId), autumnHistory?.lowsByGame[row.gameId]?.steam)]));
+    const scores = new Map(filtered.map(row => [row.gameId, steamOfferScore(row, gamesById.get(row.gameId), autumnHistory?.lowsByGame[row.gameId]?.steam, season?.selection)]));
     filtered.sort((a, b) => scores.get(b.gameId)! - scores.get(a.gameId)! || a.gameTitle.localeCompare(b.gameTitle));
   }
   const rows = compactRows(filtered.slice(offset, offset + limit));
@@ -101,7 +105,7 @@ export async function getCatalogPage(params: CatalogParams = {}): Promise<Catalo
   const history = autumnHistory ?? await getPriceHistoryReport(expandedLatest, { refreshItad: params.refresh, gameIds: pageGameIds, summaryOnly: true });
 
   return {
-    ...(autumn ? { autumnSelection: compactRows(autumnSelection) } : {}),
+    ...(autumn ? { seasonalSelection: compactRows(autumnSelection), ...(params.filter === AUTUMN_FILTER ? { autumnSelection: compactRows(autumnSelection) } : {}) } : {}),
     ...(featuredWeekend ? { featuredWeekend: compactRows([featuredWeekend])[0] } : {}),
     ...(params.filter === WEEKEND_FILTER ? { weekend: {
       games: expandedLatest.prices.filter((row) => row.weekendGame).map((row) => ({ ...row.weekendGame!, gameId: row.gameId, coverUrl: row.coverUrl ?? null })),
@@ -173,7 +177,7 @@ function uniqueRowsByGameId<T extends { id: string }>(rows: T[]): T[] {
   return [...new Map(rows.map((row) => [row.id, row])).values()];
 }
 
-function filterAndSortRows(
+export function filterAndSortRows(
   rows: PriceRow[],
   sample: GameSample,
   analysis: AnalysisSummary,
@@ -184,6 +188,7 @@ function filterAndSortRows(
   const normalizedQuery = normalizeSearchText(params.query ?? "");
   const category = params.category ?? "todas";
   const filter = params.filter ?? "todos";
+  const seasonal = Boolean(offerSeasonForFilter(filter));
   const sort = params.sort ?? "diferencia";
   const activeStores = normalizeStores(params.stores);
 
@@ -203,7 +208,7 @@ function filterAndSortRows(
       if (filter === WEEKEND_FILTER) return Boolean(row.weekendGame);
       if (filter === "ofertas") return activeStores.some((store) => (discountPct(row.prices[store]) ?? 0) > 0);
       if (filter === "steam-ofertas") return activeStores.includes("steam") && (discountPct(row.prices.steam) ?? 0) > 0;
-      if (filter === AUTUMN_FILTER) return activeStores.includes("steam") && steamOfferDiscount(row) > 0;
+      if (seasonal) return activeStores.includes("steam") && steamOfferDiscount(row) > 0;
       if (filter === "diferencias") return (gameAnalysis?.differenceVsSteam ?? 0) < -1000;
       if (filter === "historicos") return true;
       if (filter === "revision") return Boolean(gameAnalysis?.needsReview);
@@ -211,10 +216,10 @@ function filterAndSortRows(
       return true;
     })
     .sort((a, b) => {
-      if (filter === AUTUMN_FILTER && sort === "relevancia") return 0;
+      if (seasonal && sort === "relevancia") return 0;
       if (sort === "recientes" || (filter === WEEKEND_FILTER && sort === "relevancia")) return (b.weekendGame?.reviewDate ?? "").localeCompare(a.weekendGame?.reviewDate ?? "") || a.gameTitle.localeCompare(b.gameTitle);
-      if (sort === "descuento") return filter === AUTUMN_FILTER ? steamOfferDiscount(b) - steamOfferDiscount(a) || a.gameTitle.localeCompare(b.gameTitle) : maxDiscountPct(b, activeStores) - maxDiscountPct(a, activeStores);
-      if (filter === AUTUMN_FILTER && sort === "precio") return (a.prices.steam?.arsFinalPrice ?? Infinity) - (b.prices.steam?.arsFinalPrice ?? Infinity);
+      if (sort === "descuento") return seasonal ? steamOfferDiscount(b) - steamOfferDiscount(a) || a.gameTitle.localeCompare(b.gameTitle) : maxDiscountPct(b, activeStores) - maxDiscountPct(a, activeStores);
+      if (seasonal && sort === "precio") return (a.prices.steam?.arsFinalPrice ?? Infinity) - (b.prices.steam?.arsFinalPrice ?? Infinity);
       if (filter === "steam-ofertas" && sort === "relevancia") return compareSteamOfferRelevance(a, b, analysis);
       if (filter === "ofertas" && sort === "relevancia") return maxDiscountPct(b, activeStores) - maxDiscountPct(a, activeStores);
       return compareRows(a, b, analysis, sort);

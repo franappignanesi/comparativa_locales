@@ -9,6 +9,7 @@ import { getLatestPrices } from "@/lib/prices";
 import { getGameSample } from "@/lib/sample-builder";
 import { steamOfferDiscount } from "@/lib/autumn-offers";
 import { REGIONS, type RegionId } from "@/lib/regions";
+import { getActiveOfferSeason } from "@/lib/seasonal-offers";
 
 function response(votes: string[], status = 200) {
   return NextResponse.json({ votes, limit: OFFER_VOTE_LIMIT, ...(status === 409 ? { message: "Ya usaste tus cinco votos. Quitá uno para elegir otra oferta." } : {}) }, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -16,6 +17,7 @@ function response(votes: string[], status = 200) {
 export async function GET(request: Request) {
   const user = getCurrentUser(request);
   if (!user) return suggestionError("Iniciá sesión para votar.", 401);
+  if (!getActiveOfferSeason()) return suggestionError("La votación de temporada terminó.", 410);
   try { return response(await getOfferVotes(user.sub)); }
   catch { return suggestionError("No pudimos cargar tus votos. Probá nuevamente.", 503); }
 }
@@ -23,6 +25,7 @@ export async function PUT(request: Request) {
   const user = getCurrentUser(request);
   if (!user) return suggestionError("Iniciá sesión para votar.", 401);
   if (!suggestionOriginAllowed(request)) return suggestionError("Solicitud no permitida.", 403);
+  if (!getActiveOfferSeason()) return suggestionError("La votación de temporada terminó.", 410);
   let body;
   try { body = await suggestionBody(request); } catch { return suggestionError("Solicitud no válida."); }
   if (typeof body.gameId !== "string" || !/^[a-zA-Z0-9_-]{1,191}$/.test(body.gameId) || typeof body.voted !== "boolean"

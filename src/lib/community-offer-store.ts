@@ -1,7 +1,8 @@
 import { neon } from "@neondatabase/serverless";
 import { unstable_cache } from "next/cache";
+import { getActiveOfferSeason, offerCampaignId } from "./seasonal-offers";
 
-export const OFFER_CAMPAIGN = "steam-autumn-2026";
+export const OFFER_CAMPAIGN = getActiveOfferSeason() ? offerCampaignId(getActiveOfferSeason()!.id) : "inactive";
 export const OFFER_VOTE_LIMIT = 5;
 export const OFFER_VOTE_TAG = "community-offer-votes";
 let client: ReturnType<typeof neon> | undefined;

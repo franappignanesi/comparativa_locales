@@ -1,6 +1,6 @@
 "use client";
 
-import { Leaf } from "lucide-react";
+import { Leaf, Snowflake } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 
 const LEAVES = [
@@ -17,7 +17,8 @@ const FOREGROUND_LEAVES = [
   { left: "89%", duration: "36s", delay: "-27s", size: 31, drift: "-38px" }
 ];
 
-export function AutumnLeaves() {
+export function AutumnLeaves({ winter = false }: { winter?: boolean }) {
+  const Icon = winter ? Snowflake : Leaf;
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     const update = () => setPaused(document.hidden);
@@ -26,10 +27,10 @@ export function AutumnLeaves() {
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
   return <>{[false, true].map(foreground => <div key={String(foreground)}
-    className={`autumnLeaves${foreground ? " autumnLeavesForeground" : ""}`} aria-hidden="true" data-paused={paused}>
+    className={`autumnLeaves${foreground ? " autumnLeavesForeground" : ""}${winter ? " winterSnowfall" : ""}`} aria-hidden="true" data-paused={paused}>
     {(foreground ? FOREGROUND_LEAVES : LEAVES).map((leaf, index) => <span className="autumnFallingLeaf" key={index} style={{
       "--leaf-left": leaf.left, "--leaf-duration": leaf.duration, "--leaf-opacity": foreground ? ".13" : ".23",
       "--leaf-delay": leaf.delay, "--leaf-drift": leaf.drift
-    } as CSSProperties}><span className="autumnLeafSway"><Leaf size={leaf.size} strokeWidth={1.3} /></span></span>)}
+    } as CSSProperties}><span className="autumnLeafSway"><Icon size={winter ? Math.round(leaf.size * .7) : leaf.size} strokeWidth={1.3} /></span></span>)}
   </div>)}</>;
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Leaf } from "lucide-react";
+import { ChevronLeft, ChevronRight, Leaf, TreePine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { RegionId } from "@/lib/regions";
+import { getActiveOfferSeason } from "@/lib/seasonal-offers";
 
 type CommunityGame = { gameId: string; title: string; coverUrl?: string | null; votes: number; discount: number; price: number; currency: string };
 type CommunityData = { games: CommunityGame[]; counts: Record<string, number> };
@@ -45,7 +46,7 @@ export function useCommunityVotes(active: boolean, userSub: string | undefined, 
     if (!ready || busy.current) return;
     const voter = userSub;
     const voted = !votes.includes(gameId);
-    if (voted && votes.length >= 5) { setError("Ya usaste tus cinco votos. Quitá una hoja para elegir otra oferta."); return; }
+    if (voted && votes.length >= 5) { setError("Ya usaste tus cinco votos. Quitá uno para elegir otra oferta."); return; }
     busy.current = true; setPending(gameId); setError("");
     try {
       const response = await fetch("/api/user/offer-votes", { method: "PUT", headers: { "Content-Type": "application/json" },
@@ -65,16 +66,20 @@ export function OfferVoteButton({ voted, count, disabled, pending, onVote }: {
   voted: boolean; count: number; disabled?: boolean; pending?: boolean; onVote: () => void;
 }) {
   const label = voted ? "Quitar mi voto" : "Votar esta oferta";
-  return <button type="button" className={`offerVote${voted ? " active" : ""}`} title={`${label} · ${count} votos`}
+  const season = getActiveOfferSeason();
+  const Icon = season?.id === "winter" ? TreePine : Leaf;
+  return <button type="button" data-season={season?.id} className={`offerVote${voted ? " active" : ""}`} title={`${label} · ${count} votos`}
     aria-label={`${label} (${count} votos)`} aria-pressed={voted} aria-busy={pending} disabled={disabled}
     onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onVote(); }}>
-    <Leaf size={17} /><span>{count}</span>
+    <Icon size={17} /><span>{count}</span>
   </button>;
 }
 
 export function CommunityOffers({ state, loggedIn, enabled, onOpen }: {
   state: ReturnType<typeof useCommunityVotes>; loggedIn: boolean; enabled: boolean; onOpen: (gameId: string) => void;
 }) {
+  const season = getActiveOfferSeason();
+  const Icon = season?.id === "winter" ? TreePine : Leaf;
   const rail = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
   function updateEdges() {
@@ -95,9 +100,9 @@ export function CommunityOffers({ state, loggedIn, enabled, onOpen }: {
   }
   return <section className="communityOffers" aria-labelledby="community-offers-title">
     <div className="communityHeading"><div><span className="autumnEyebrow">ELEGIDAS ENTRE TODOS</span>
-      <h2 id="community-offers-title"><Leaf size={22} />Ofertas de la comunidad</h2>
-      <p>Tenés cinco hojas para votar tus ofertas favoritas. Podés quitarlas y elegir otras: las más votadas aparecen acá.</p>
-    </div><div className="communityControls"><span className="voteBudget"><Leaf size={15} />{loggedIn ? `${state.votes.length}/5` : "5 votos"}</span>
+      <h2 id="community-offers-title"><Icon size={22} />Ofertas de la comunidad</h2>
+      <p>Tenés cinco {season?.tokens ?? "hojas"} para votar tus ofertas favoritas. Podés cambiar tus votos: las diez más votadas aparecen acá.</p>
+    </div><div className="communityControls"><span className="voteBudget" title="Votos disponibles"><Icon size={15} />{loggedIn ? `${Math.max(0, 5 - state.votes.length)}/5` : "5 votos"}</span>
       <button type="button" aria-label="Ofertas anteriores" title="Ofertas anteriores" disabled={edges.start} onClick={() => scroll(-1)}><ChevronLeft size={20} /></button>
       <button type="button" aria-label="Ofertas siguientes" title="Ofertas siguientes" disabled={edges.end} onClick={() => scroll(1)}><ChevronRight size={20} /></button>
     </div></div>
@@ -112,6 +117,6 @@ export function CommunityOffers({ state, loggedIn, enabled, onOpen }: {
             <h3>{game.title}</h3><div className="communityPrice"><strong>{game.currency} {new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(game.price)}</strong><span>Steam</span></div>
           </a><OfferVoteButton voted={state.votes.includes(game.gameId)} count={game.votes} disabled={!!state.pending || loggedIn && !state.ready} pending={state.pending === game.gameId} onVote={() => state.toggle(game.gameId)} />
         </article>)}
-      </div> : !state.error ? <div className="communityEmpty"><Leaf size={28} /><p>El ranking arranca con vos. Votá con la hoja que aparece junto a la estrella en las ofertas.</p></div> : null}
+      </div> : !state.error ? <div className="communityEmpty"><Icon size={28} /><p>El ranking arranca con vos. Votá con {season?.id === "winter" ? "el arbolito" : "la hoja"} que aparece junto a la estrella en las ofertas.</p></div> : null}
   </section>;
 }
