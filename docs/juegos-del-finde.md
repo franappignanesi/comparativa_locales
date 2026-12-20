@@ -2,12 +2,13 @@
 
 Fuente: [Mentor de ShuxTeam](https://store.steampowered.com/curator/35362522-ShuxTeam/).
 
-205 reseñas; 195 con enlace a video. Se incluyen las reseñas informativas y negativas, identificadas por tipo.
+206 reseñas; 196 con enlace a video. Se incluyen las reseñas informativas y negativas, identificadas por tipo.
 
 La fecha completa se obtiene de la etiqueta de Steam: cuando omite el año, corresponde al año de la consulta. Los juegos retirados se conservan en importaciones posteriores.
 
 | Juego | Fecha en Steam | Tipo | Video | Steam App ID |
 | --- | --- | --- | --- | --- |
+| [Stardew Valley](https://store.steampowered.com/app/413150/) | 19 de diciembre | Recomendado | [Ver video](https://www.instagram.com/reel/DhImFGDvGNU/) | 413150 |
 | [Mina the Hollower](https://store.steampowered.com/app/1875580/) | 13 de diciembre | Recomendado | [Ver video](https://www.instagram.com/p/Dg5GKFzPtQC/) | 1875580 |
 | [YAPYAP](https://store.steampowered.com/app/3834090/) | 6 de diciembre | Recomendado | [Ver video](https://www.instagram.com/p/DglfMaHOTsn/) | 3834090 |
 | [No Asteroids](https://store.steampowered.com/app/5527800/) | 1 de diciembre | Recomendado | [Ver video](https://www.instagram.com/p/DgSWUNWhea8/) | 5527800 |
