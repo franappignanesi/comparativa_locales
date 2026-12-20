@@ -1,6 +1,7 @@
 import { dataPath, readJson } from "./cache";
 import type { GameSample, StoreId } from "./types";
 import { STORES } from "./types";
+import { correctMicrosoftIdentity, rejectedMicrosoftMatch } from "./store-identity-corrections";
 
 export type MicrosoftDiscoveryState = {
   algorithmVersion?: number;
@@ -25,10 +26,11 @@ export async function withDiscoveredMicrosoftGames(sample: GameSample): Promise<
 }
 
 export function applyDiscoveredMicrosoftGames(sample: GameSample, state: MicrosoftDiscoveryState): GameSample {
-  const broadSample = sample.broadSample.map((game) => {
+  const broadSample = sample.broadSample.map((original) => {
+    const game = correctMicrosoftIdentity(original);
     const productId = state.matches[game.id];
     // Explicit curated mappings always win over automatic discovery.
-    if (!productId || game.identifiers.microsoftProductId || game.identifiers.microsoftUrl) return game;
+    if (!productId || rejectedMicrosoftMatch(game, productId) || game.identifiers.microsoftProductId || game.identifiers.microsoftUrl) return game;
     const availableStores = [...new Set<StoreId>([...game.availableStores, "microsoft"])];
     return { ...game, identifiers: { ...game.identifiers, microsoftProductId: productId },
       expectedStores: [...new Set<StoreId>([...game.expectedStores, "microsoft"])],

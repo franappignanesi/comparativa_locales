@@ -1,6 +1,7 @@
 import type { SampleGame, StorePrice } from "../types";
 import type { RegionConfig } from "../regions";
 import { numberFromPrice } from "./utils";
+import { rejectedMicrosoftMatch } from "../store-identity-corrections";
 
 const MICROSOFT_SEARCH_VERSION = "22203.1401.0.0";
 
@@ -10,6 +11,7 @@ export async function fetchStorePrice(game: SampleGame, region?: RegionConfig): 
     extractProductId(game.identifiers.microsoftUrl ?? null) ??
     (await searchMicrosoftProductId(game, region));
   if (productId) {
+    if (rejectedMicrosoftMatch(game, productId)) return unavailable(game.title, "Edition mismatch: Microsoft SKU belongs to Battlefront II Classic (Steam 6060)");
     return fetchDisplayCatalogPrice(game, productId, region);
   }
 
@@ -241,10 +243,11 @@ function collectSearchResults(node: unknown): MicrosoftSearchResult[] {
   return Array.isArray(direct) ? [...(direct as MicrosoftSearchResult[]), ...nested] : nested;
 }
 
-export function selectMicrosoftSearchResult(game: Pick<SampleGame, "title">, results: MicrosoftSearchResult[]): MicrosoftSearchResult | null {
+export function selectMicrosoftSearchResult(game: Pick<SampleGame, "title"> & Partial<Pick<SampleGame, "id" | "identifiers">>, results: MicrosoftSearchResult[]): MicrosoftSearchResult | null {
   const expected = cleanMicrosoftTitle(game.title);
   const scored = results
     .filter((result) => result.ProductId && result.Title)
+    .filter((result) => !rejectedMicrosoftMatch(game, result.ProductId))
     .filter((result) => result.ProductFamilyName == null || result.ProductFamilyName === "Games")
     .filter((result) => Array.isArray(result.CardActions) && result.CardActions.includes("Purchase"))
     .map((result) => {

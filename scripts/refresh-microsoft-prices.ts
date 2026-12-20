@@ -5,6 +5,7 @@ import { getDigitalTaxRate, getExchangeRate, normalizePrice } from "../src/lib/n
 import { DEFAULT_REGION, REGIONS, type RegionConfig, type RegionId } from "../src/lib/regions";
 import { getGameSample } from "../src/lib/sample-builder";
 import { fetchStorePrice as fetchMicrosoftPrice } from "../src/lib/stores/microsoft";
+import { correctLatestStoreIdentities } from "../src/lib/store-identity-corrections";
 import type { LatestPrices, NormalizedPrice, SampleGame } from "../src/lib/types";
 
 loadEnvConfig(process.cwd());
@@ -45,7 +46,7 @@ async function main(): Promise<void> {
     const region = getRegion(regionId);
     const exchangeRate = await getExchangeRate(region.id);
     const cachePath = latestPricesPath(region.id);
-    const cached = await readJson<LatestPrices>(cachePath, emptyLatest(region.id));
+    const cached = correctLatestStoreIdentities(await readJson<LatestPrices>(cachePath, emptyLatest(region.id)));
     const rowsById = new Map(cached.prices.map((row) => [row.gameId, row]));
     const selectedGames = sample.broadSample
       .filter((game) => !targetGameIds || targetGameIds.has(game.id))

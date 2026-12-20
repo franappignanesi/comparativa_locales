@@ -9,13 +9,14 @@ import type { LatestPrices, NormalizedPrice } from "./types";
 import type { RegionId } from "./regions";
 import { legacyDiscordNotificationKey } from "./wishlist-notification-key";
 import { filterWishlistNotifications } from "./wishlist-notification-state";
+import { correctLatestStoreIdentities } from "./store-identity-corrections";
 
 export async function readDiscordPrices(region: RegionId): Promise<LatestPrices> {
   const file = region === "AR" ? "latest-prices.json" : `latest-prices-${region}.json`;
   const latest = JSON.parse(await readFile(join(process.cwd(), "data/generated", file), "utf8")) as LatestPrices;
   const age = Date.now() - Date.parse(latest.timestamp ?? "");
   if (!Number.isFinite(age) || age < -300000 || age > 48 * 3600000) throw new Error("Discord needs a fresh published price cache");
-  return latest;
+  return correctLatestStoreIdentities(latest);
 }
 export function discordPriceFresh(price: NormalizedPrice | undefined, timestamp: string | null) {
   const age = Date.now() - Date.parse(price?.fetchedAt ?? timestamp ?? "");

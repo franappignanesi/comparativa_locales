@@ -6,6 +6,7 @@ import { DEFAULT_REGION, type RegionConfig, type RegionId, REGIONS } from "./reg
 import { getGameSample } from "./sample-builder";
 import type { LatestPrices, NormalizedPrice, SampleGame, StoreId, StorePrice } from "./types";
 import { STORES } from "./types";
+import { correctLatestStoreIdentities } from "./store-identity-corrections";
 import { fetchStorePrice as fetchEpicPrice } from "./stores/epic";
 import { fetchStorePrice as fetchGogPrice } from "./stores/gog";
 import { fetchStorePrice as fetchHumblePrice } from "./stores/humble";
@@ -28,7 +29,7 @@ const DEFAULT_STALE_HOURS = 96;
 export async function getLatestPrices(options: { refresh?: boolean; region?: RegionId; useCachedExchangeRate?: boolean; gameIds?: Set<string> } = {}): Promise<LatestPrices> {
   const region = getRegion(options.region);
   const cachePath = latestPricesPath(region.id);
-  const cached = await readJson<LatestPrices>(cachePath, emptyLatest);
+  const cached = correctLatestStoreIdentities(await readJson<LatestPrices>(cachePath, emptyLatest));
 
   if (!options.refresh && cached.timestamp) {
     const selected = options.gameIds ? { ...cached, prices: cached.prices.filter(row => options.gameIds!.has(row.gameId)), errors: cached.errors.filter(error => options.gameIds!.has(error.gameId)) } : cached;
@@ -88,7 +89,7 @@ export async function refreshPriceBatch(options: { limit: number; offset: number
 }> {
   const region = getRegion(options.region);
   const cachePath = latestPricesPath(region.id);
-  const cached = await readJson<LatestPrices>(cachePath, emptyLatest);
+  const cached = correctLatestStoreIdentities(await readJson<LatestPrices>(cachePath, emptyLatest));
   const sample = await getGameSample();
   const exchangeRate = await getExchangeRate(region.id);
   const timestamp = new Date().toISOString();

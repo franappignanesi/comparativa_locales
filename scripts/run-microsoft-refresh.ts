@@ -1,5 +1,6 @@
 import { loadEnvConfig } from "@next/env";
 import { dataPath, readJson, writeJson } from "../src/lib/cache";
+import { correctLatestStoreIdentities } from "../src/lib/store-identity-corrections";
 import { appendLatestToHistory } from "../src/lib/history";
 import { getDigitalTaxRate, getExchangeRate, normalizePrice } from "../src/lib/normalize";
 import { acquireJobLock } from "../src/lib/job-lock";
@@ -187,7 +188,7 @@ async function refreshMicrosoftBatch(options: {
   const region = getRegion(options.regionId);
   const exchangeRate = await getExchangeRate(region.id);
   const cachePath = latestPricesPath(region.id);
-  const cached = await readJson<LatestPrices>(cachePath, emptyLatest(region.id));
+  const cached = correctLatestStoreIdentities(await readJson<LatestPrices>(cachePath, emptyLatest(region.id)));
   const rowsById = new Map(cached.prices.map((row) => [row.gameId, row]));
   const timestamp = new Date().toISOString();
   const selectedGames = options.sample

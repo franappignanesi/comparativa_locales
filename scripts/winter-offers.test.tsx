@@ -7,22 +7,34 @@ import { AutumnLeaves } from "../src/app/components/AutumnLeaves";
 import { AutumnLeafBudget } from "../src/app/components/AutumnLeafBudget";
 import { MobilePrimaryNav } from "../src/app/components/MobilePrimaryNav";
 import { CommunityOffers, OfferVoteButton } from "../src/app/components/CommunityOffers";
-import { getGameSample } from "../src/lib/sample-builder";
+import { getGameSample, withSeasonalGames } from "../src/lib/sample-builder";
 import { filterAndSortRows } from "../src/lib/catalog";
 import { OFFER_CAMPAIGN } from "../src/lib/community-offer-store";
 import type { AnalysisSummary } from "../src/lib/analysis";
 import type { GameSample, LatestPrices, SampleGame } from "../src/lib/types";
 
-test("winter has ten unique Steam identities in editorial order and resolves the catalog", async () => {
+test("winter preserves the original ten, appends the nine curated additions and resolves every Steam identity", async () => {
   const season = getActiveOfferSeason()!;
   assert.equal(season.id, "winter");
   assert.equal(season.videoId, null);
-  assert.equal(season.selection.length, 10);
+  assert.equal(season.selection.length, 19);
   assert.equal(season.selection[0].title, "Resident Evil Requiem");
   assert.equal(season.selection[9].title, "Sons Of The Forest");
-  assert.equal(new Set(season.selection.map(steamIdentity)).size, 10);
+  assert.deepEqual(season.selection.slice(10).map(item => item.steamAppId), [3768760, 2288340, 2215430, 1426210, 287700, 612880, 218620, 247080, 1082430]);
+  assert.equal(new Set(season.selection.map(steamIdentity)).size, season.selection.length);
   const sample = await getGameSample();
   assert.deepEqual(season.selection.filter(item => !sample.broadSample.some(game => steamIdentity(game.identifiers) === steamIdentity(item))), []);
+});
+
+test("ACE COMBAT 8 survives an older catalog cache without duplicate games or guessed store mappings", async () => {
+  const sample = await getGameSample();
+  const old = { ...sample, broadSample: sample.broadSample.filter(game => game.identifiers.steamAppId !== 2288340) };
+  const restored = withSeasonalGames(old);
+  const added = restored.broadSample.filter(game => game.identifiers.steamAppId === 2288340);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].title, "ACE COMBAT 8: WINGS OF THEVE");
+  assert.deepEqual(added[0].identifiers, { steamAppId: 2288340 });
+  assert.equal(withSeasonalGames(restored).broadSample.filter(game => game.identifiers.steamAppId === 2288340).length, 1);
 });
 
 test("winter campaigns isolate votes from autumn and other years without calendar resets", () => {

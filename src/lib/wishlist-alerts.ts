@@ -6,10 +6,11 @@ import { getAllUsersWithWishlists, getNotificationSettings, getWishlist, type No
 import type { StoredUser } from "./user-store";
 import { sendEmailAlerts, sendWebPushAlerts } from "./notification-channels";
 import { claimNotificationDelivery } from "./notification-delivery-store";
-import type { LatestPrices, PriceHistoryEntry, StoreId } from "./types";
+import type { LatestPrices, PriceHistoryEntry, PriceHistoryReport, StoreId } from "./types";
 import { STORES } from "./types";
 import { enqueueDiscordWishlist } from "./discord-notifications";
 import { alertNotificationPrice, filterWishlistNotifications, rearmWishlistNotifications, recordWishlistNotifications } from "./wishlist-notification-state";
+import { correctLatestStoreIdentities, correctStoreHistoryEntries } from "./store-identity-corrections";
 
 export type WishlistAlertType = "price_drop" | "below_usd" | "historical_low";
 
@@ -110,13 +111,25 @@ async function evaluateWishlistAlerts(
   const latest = await getLatestPrices({ region });
   const gameIds = new Set(enabledWishlist.map((item) => item.gameId));
   const history = await getPriceHistoryReport(latest, { gameIds });
+  return evaluateWishlistPriceAlerts(userId, enabledWishlist, region, latest, history, enabledStores);
+}
+
+export function evaluateWishlistPriceAlerts(
+  userId: string,
+  enabledWishlist: StoredWishlistItem[],
+  region: RegionId,
+  latest: LatestPrices,
+  history: PriceHistoryReport,
+  enabledStores: ReadonlySet<StoreId>
+): WishlistAlert[] {
+  latest = correctLatestStoreIdentities(latest);
   const rowsById = new Map(latest.prices.map((row) => [row.gameId, row]));
   const alerts: WishlistAlert[] = [];
 
   for (const item of enabledWishlist) {
     const row = rowsById.get(item.gameId);
     if (!row) continue;
-    const entries = history.entriesByGame[item.gameId] ?? [];
+    const entries = correctStoreHistoryEntries(history.entriesByGame[item.gameId] ?? [], latest);
     const preferences = item.notificationPreferences;
     for (const store of STORES) {
       if (!enabledStores.has(store)) continue;

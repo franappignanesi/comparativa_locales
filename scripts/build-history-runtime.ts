@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { REGIONS } from "../src/lib/regions";
 import { emptyHistoryBlock, HISTORY_PARTS, historyBucket, type HistoryArchive, type HistoryBlock, type HistoryManifest } from "../src/lib/history-runtime";
 import type { PriceHistoryEntry } from "../src/lib/types";
+import { correctStoreHistoryEntries } from "../src/lib/store-identity-corrections";
 
 const zip = promisify(gzip);
 const unzip = promisify(gunzip);
@@ -24,7 +25,8 @@ export async function buildHistoryRuntime(directory: string) {
       const archive = await readArchive(path.join(directory, name));
       if (!archive) continue;
       found = true;
-      const { entries, ...metadata } = archive;
+      const { entries: archivedEntries, ...metadata } = archive;
+      const entries = correctStoreHistoryEntries(archivedEntries);
       manifest.parts[part] = metadata;
       manifest.counts[part] = entries.length;
       const minima = new Map<string, PriceHistoryEntry>();

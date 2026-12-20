@@ -66,6 +66,7 @@ function compactEntry(entry: PriceHistoryEntry): PriceHistoryEntry {
     arsBasePrice: entry.arsBasePrice ?? null,
     discountPct: entry.discountPct ?? null,
     source: entry.source,
+    ...(entry.store === "microsoft" && entry.url ? { url: entry.url } : {}),
     ...(entry.kind ? { kind: entry.kind } : {})
   };
 }

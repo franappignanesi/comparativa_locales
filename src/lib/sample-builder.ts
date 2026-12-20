@@ -12,6 +12,7 @@ import weekendAdditions from "../../data/weekend-catalog-additions.json";
 import manualStoreMatches from "../../data/manual-store-matches.json";
 import sourceCandidates from "../../data/game-candidates.json";
 import autumnAdditions from "../../data/autumn-catalog-additions.json";
+import winterAdditions from "../../data/winter-catalog-additions.json";
 import autumnVerifiedItad from "../../data/autumn-verified-itad.json";
 import { steamIdentity } from "./autumn-offers";
 import { withDiscoveredMicrosoftGames } from "./microsoft-discovery";
@@ -116,7 +117,7 @@ export function withWeekendRecommendations(sample: GameSample, recommendations: 
 export function withSeasonalGames(sample: GameSample): GameSample {
   const known = new Set(sample.broadSample.map(game => steamIdentity(game.identifiers)));
   const ids = new Set(sample.broadSample.map(game => game.id));
-  const added = (autumnAdditions as GameCandidate[]).filter(game => !known.has(steamIdentity(game.identifiers)))
+  const added = ([...autumnAdditions, ...winterAdditions] as GameCandidate[]).filter(game => !known.has(steamIdentity(game.identifiers)))
     .map(game => toSampleGame(game, [])).filter(game => !ids.has(game.id) && (ids.add(game.id), true));
   // App and collection identities are audited separately; never reuse a base-game ID for a pack.
   const verifiedIds: Record<string, string> = autumnVerifiedItad;

@@ -5,6 +5,7 @@ import type { HistoricalLow, LatestPrices, PriceHistoryEntry, PriceHistoryReport
 import { STORES } from "./types";
 import { mergeFullHistoryArchive } from "./history-backfill";
 import { readIndexedHistory } from "./history-runtime";
+import { correctLatestStoreIdentities, correctStoreHistoryEntries } from "./store-identity-corrections";
 
 type PriceHistoryFile = {
   timestamp: string | null;
@@ -35,6 +36,7 @@ const FULL_HISTORY_CACHE_MAX_AGE_MS = 86400 * 1000;
 const DEFAULT_OWN_HISTORY_RETENTION_DAYS = 120;
 
 export async function appendLatestToHistory(latest: LatestPrices): Promise<void> {
+  latest = correctLatestStoreIdentities(latest);
   if (!latest.timestamp) return;
 
   const filePath = priceHistoryPath(parseRegion(latest.region));
@@ -78,6 +80,7 @@ export async function getPriceHistoryReport(
   latest: LatestPrices,
   options: { refreshItad?: boolean; gameIds?: Set<string>; includeFullItad?: boolean; summaryOnly?: boolean } = {}
 ): Promise<PriceHistoryReport> {
+  latest = correctLatestStoreIdentities(latest);
   const summaryOnly = options.summaryOnly || Boolean(process.env.VERCEL && !options.gameIds);
   const indexed = options.refreshItad && !process.env.VERCEL ? null : await readIndexedHistory(parseRegion(latest.region), options.gameIds, summaryOnly);
   if (!indexed && process.env.VERCEL) throw new Error("History index unavailable; refusing to load an unbounded archive during a web request");
@@ -97,7 +100,7 @@ export async function getPriceHistoryReport(
     : new Set<string>();
   const fullItad = fullHistoryGameIds.size ? await getFullItadHistory(latest, fullHistoryGameIds) : emptyItad;
   const entries = normalizeHistoricalEntries(
-    [...baseEntries, ...filterEntriesByGameIds(fullItad.entries, options.gameIds)],
+    correctStoreHistoryEntries([...baseEntries, ...filterEntriesByGameIds(fullItad.entries, options.gameIds)], latest),
     latest
   );
   const lowsByGame = buildLowsByGame(entries, latest);
