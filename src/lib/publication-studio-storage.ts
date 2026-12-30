@@ -31,7 +31,8 @@ export async function saveStudioDraft(draft: StudioDraft): Promise<void> {
   } finally { db.close(); }
 }
 
-export async function readPublicationUpload(file: File): Promise<string> {
+export async function readPublicationUpload(file: File, options: { transparentPng?: boolean } = {}): Promise<string> {
+  if (options.transparentPng && file.type !== "image/png") throw new Error("El sujeto debe ser un PNG sin fondo.");
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) throw new Error("Elegí una imagen PNG, JPG o WebP de hasta 10 MB.");
   if (publicationUploadType(new Uint8Array(await file.slice(0, 12).arrayBuffer())) !== file.type) throw new Error("El archivo no coincide con el formato de imagen indicado.");
   const bitmap = await createImageBitmap(file);
@@ -43,10 +44,18 @@ export async function readPublicationUpload(file: File): Promise<string> {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("No pudimos procesar la imagen.");
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const result = canvas.toDataURL("image/webp", 0.9);
+    if (options.transparentPng && !hasTransparentBackground(context.getImageData(0, 0, canvas.width, canvas.height).data)) throw new Error("El PNG tiene un fondo opaco. Subí un recorte con transparencia real.");
+    const result = options.transparentPng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/webp", 0.9);
     if (result.length > 5_000_000) throw new Error("La imagen procesada es demasiado pesada. Usá una versión más liviana.");
     return result;
   } finally { bitmap.close(); }
+}
+
+export function hasTransparentBackground(pixels: Uint8ClampedArray): boolean {
+  const required = Math.max(1, Math.ceil(pixels.length / 4 * 0.005));
+  let transparent = 0;
+  for (let index = 3; index < pixels.length; index += 4) if (pixels[index] <= 16 && ++transparent >= required) return true;
+  return false;
 }
 
 export function publicationUploadType(bytes: Uint8Array): string | null {
